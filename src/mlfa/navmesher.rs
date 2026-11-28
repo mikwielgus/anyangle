@@ -13,7 +13,7 @@ use polygon_unionfind::{
     PolygonSet, PolygonUnionFind, PolygonWithData, Scalar, Union,
 };
 
-use crate::delaunay::{DelaunayLayerId, DelaunayMesh, MultilayerDelaunayMesh};
+use crate::mesh::triangle::{DelaunayLayerId, DelaunayMesh, MultilayerDelaunayMesh};
 
 pub struct Navmesher<K: Scalar, D> {
     laminate: Laminate<K, PolygonWithData<K, D>>,

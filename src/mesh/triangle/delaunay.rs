@@ -15,7 +15,7 @@ use numlike::alg::FieldKit;
 use numlike::elem::Zero;
 use numlike::types::Vector2;
 
-use crate::mesh::{
+use crate::mesh::traits::{
     FaceAdjacents, FaceAdjacentsArrayOfOptions, FaceCentroid, FaceContour, FaceContourArray, Faced,
     FacesSharedVerticesConstN, Layered,
 };
