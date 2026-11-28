@@ -150,14 +150,13 @@ where
         let i_triangle_polygons_with_holes =
             DelaunayTriangulation::polygons_with_holes_to_i_triangle_shapes(polygons_with_holes);
         let i_triangle_delaunay = i_triangle_polygons_with_holes.triangulate().into_delaunay();
+
         let adjacents = Self::i_triangle_delaunay_adjacents(&i_triangle_delaunay);
+        let triangles =
+            DelaunayTriangulation::i_triangle_delaunay_to_triangles(i_triangle_delaunay);
 
         Self {
-            triangulation: DelaunayTriangulation {
-                triangles: DelaunayTriangulation::i_triangle_delaunay_to_triangles(
-                    i_triangle_delaunay,
-                ),
-            },
+            triangulation: DelaunayTriangulation { triangles },
             adjacents,
         }
     }
