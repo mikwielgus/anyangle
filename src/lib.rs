@@ -7,7 +7,7 @@
 
 extern crate alloc;
 
-pub mod astar;
+pub mod algo;
 pub mod flat;
 pub mod funnel;
 mod layer;
