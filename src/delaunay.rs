@@ -16,8 +16,8 @@ use numlike::elem::Zero;
 use numlike::types::Vector2;
 
 use crate::mesh::{
-    FaceAdjacentsConstNOptions, FaceCentroid, FaceContourConstN, Faced, FacesSharedVerticesConstN,
-    Layered,
+    FaceAdjacents, FaceAdjacentsArrayOfOptions, FaceCentroid, FaceContour, FaceContourArray, Faced,
+    FacesSharedVerticesConstN, Layered,
 };
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -102,14 +102,20 @@ impl<K> Faced for DelaunayTriangulation<K> {
     type FaceId = DelaunayTriangleId;
 }
 
-impl<K> FaceContourConstN<K, 3> for DelaunayTriangulation<K> {
-    fn face_contour_const_n(&self, face: &DelaunayTriangleId) -> &[Vector2<K>; 3] {
+impl<K: Clone> FaceContour<K> for DelaunayTriangulation<K> {
+    fn face_contour(&self, face: &DelaunayTriangleId) -> impl Iterator<Item = Vector2<K>> + '_ {
+        self.triangles[face.index()].iter().cloned()
+    }
+}
+
+impl<K> FaceContourArray<K, 3> for DelaunayTriangulation<K> {
+    fn face_contour_array(&self, face: &DelaunayTriangleId) -> &[Vector2<K>; 3] {
         &self.triangles[face.index()]
     }
 }
 
 impl<K: FieldKit> FaceCentroid<K> for DelaunayTriangulation<K> {
-    fn face_centroid(&self, face: &Self::FaceId) -> Vector2<K> {
+    fn face_centroid(&self, face: &DelaunayTriangleId) -> Vector2<K> {
         let three = K::one() + K::one() + K::one();
         let triangle = &self.triangles[face.index()];
 
@@ -179,20 +185,35 @@ impl<K> Faced for DelaunayMesh<K> {
     type FaceId = DelaunayTriangleId;
 }
 
-impl<K> FaceContourConstN<K, 3> for DelaunayMesh<K> {
-    fn face_contour_const_n(&self, face: &DelaunayTriangleId) -> &[Vector2<K>; 3] {
-        self.triangulation.face_contour_const_n(face)
+impl<K: Clone> FaceContour<K> for DelaunayMesh<K> {
+    fn face_contour(&self, face: &DelaunayTriangleId) -> impl Iterator<Item = Vector2<K>> + '_ {
+        self.triangulation.face_contour(face)
+    }
+}
+
+impl<K> FaceContourArray<K, 3> for DelaunayMesh<K> {
+    fn face_contour_array(&self, face: &DelaunayTriangleId) -> &[Vector2<K>; 3] {
+        self.triangulation.face_contour_array(face)
     }
 }
 
 impl<K: FieldKit> FaceCentroid<K> for DelaunayMesh<K> {
-    fn face_centroid(&self, face: &Self::FaceId) -> Vector2<K> {
+    fn face_centroid(&self, face: &DelaunayTriangleId) -> Vector2<K> {
         self.triangulation.face_centroid(face)
     }
 }
 
-impl<K> FaceAdjacentsConstNOptions<3> for DelaunayMesh<K> {
-    fn face_adjacents_const_n_options(
+impl<K> FaceAdjacents for DelaunayMesh<K> {
+    fn face_adjacents(
+        &self,
+        face: &DelaunayTriangleId,
+    ) -> impl Iterator<Item = DelaunayTriangleId> + '_ {
+        self.adjacents[face.index()].iter().copied().flatten()
+    }
+}
+
+impl<K> FaceAdjacentsArrayOfOptions<3> for DelaunayMesh<K> {
+    fn face_adjacents_array_of_options(
         &self,
         face: &DelaunayTriangleId,
     ) -> &[Option<DelaunayTriangleId>; 3] {
@@ -206,8 +227,8 @@ impl<K: Clone + PartialEq + Zero> FacesSharedVerticesConstN<K, 2> for DelaunayMe
         face1: &DelaunayTriangleId,
         face2: &DelaunayTriangleId,
     ) -> Option<[Vector2<K>; 2]> {
-        let contour1 = self.face_contour_const_n(face1);
-        let contour2 = self.face_contour_const_n(face2);
+        let contour1 = self.face_contour_array(face1);
+        let contour2 = self.face_contour_array(face2);
 
         for i in 0..3 {
             let a = contour1[i].clone();

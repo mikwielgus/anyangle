@@ -8,20 +8,28 @@ pub trait Faced {
     type FaceId;
 }
 
-pub trait FaceContourConstN<K, const N: usize>: Faced {
-    fn face_contour_const_n(&self, face: &Self::FaceId) -> &[Vector2<K>; N];
+pub trait FaceContour<K>: Faced {
+    fn face_contour(&self, face: &Self::FaceId) -> impl Iterator<Item = Vector2<K>> + '_;
+}
+
+pub trait FaceContourArray<K, const N: usize>: Faced {
+    fn face_contour_array(&self, face: &Self::FaceId) -> &[Vector2<K>; N];
 }
 
 pub trait FaceCentroid<K>: Faced {
     fn face_centroid(&self, face: &Self::FaceId) -> Vector2<K>;
 }
 
-pub trait FaceAdjacentsConstN<const N: usize>: Faced {
-    fn face_adjacents_const_n(&self, face: &Self::FaceId) -> &[Self::FaceId; N];
+pub trait FaceAdjacents: Faced {
+    fn face_adjacents(&self, face: &Self::FaceId) -> impl Iterator<Item = Self::FaceId> + '_;
 }
 
-pub trait FaceAdjacentsConstNOptions<const N: usize>: Faced {
-    fn face_adjacents_const_n_options(&self, face: &Self::FaceId) -> &[Option<Self::FaceId>; N];
+pub trait FaceAdjacentsArray<const N: usize>: Faced {
+    fn face_adjacents_array(&self, face: &Self::FaceId) -> &[Self::FaceId; N];
+}
+
+pub trait FaceAdjacentsArrayOfOptions<const N: usize>: Faced {
+    fn face_adjacents_array_of_options(&self, face: &Self::FaceId) -> &[Option<Self::FaceId>; N];
 }
 
 pub trait FacesSharedVerticesConstN<K, const N: usize>: Faced {
