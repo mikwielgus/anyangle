@@ -16,6 +16,10 @@ pub trait FaceCentroid<K>: Faced {
     fn face_centroid(&self, face: &Self::FaceId) -> Vector2<K>;
 }
 
+pub trait FaceAdjacentsConstN<const N: usize>: Faced {
+    fn face_adjacents_const_n(&self, face: &Self::FaceId) -> &[Self::FaceId; N];
+}
+
 pub trait FaceAdjacentsConstNOptions<const N: usize>: Faced {
     fn face_adjacents_const_n_options(&self, face: &Self::FaceId) -> &[Option<Self::FaceId>; N];
 }
