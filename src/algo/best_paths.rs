@@ -8,6 +8,11 @@ use core::cmp::Ordering;
 pub struct BestPaths<S, T>(pub BTreeMap<T, Entry<S, T>>);
 
 impl<S: Ord, T: Ord> BestPaths<S, T> {
+    #[inline]
+    pub fn new() -> Self {
+        Self(BTreeMap::new())
+    }
+
     pub fn reconstruct_path<'a>(&'a self, current: &'a T) -> Vec<&'a T> {
         let mut current = current;
         let mut ret = vec![current];
@@ -38,6 +43,7 @@ impl<S: Ord, K: Ord> Ord for Entry<S, K> {
 impl<S: Ord, K: Eq> Eq for Entry<S, K> {}
 
 impl<S: Ord, K: Ord> PartialOrd for Entry<S, K> {
+    #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }

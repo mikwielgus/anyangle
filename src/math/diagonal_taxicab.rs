@@ -6,10 +6,9 @@
 use approx::AbsDiffEq;
 use core::{
     cmp::Ordering,
-    fmt,
     ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign},
 };
-use numlike::elem::{AssocConstZero, FnZero, IsZero};
+use numlike::elem::{AssocConstZero, FnOne, FnZero, IsZero};
 use numlike::fns::Abs;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -37,8 +36,21 @@ where
     }
 }
 
-/// Compute the diagonal-taxicab polygon corresponding to the line segment `x`
-pub fn diagonal_taxicab_polygon<Scalar>(x: [Scalar; 2]) -> Option<[[Scalar; 2]; 4]>
+#[derive(Clone, Debug, PartialEq)]
+pub struct DtPolygonData<Scalar> {
+    min_value: (Scalar, Scalar, bool),
+    max_value: (Scalar, Scalar, bool),
+    flip: bool,
+    norm: DiagonalTaxicabNorm<Scalar>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DtDirections<Scalar> {
+    pub along_axis: [Scalar; 2],
+    pub diagonal: [Scalar; 2],
+}
+
+impl<Scalar> DtPolygonData<Scalar>
 where
     Scalar: Clone
         + Abs<Output = Scalar>
@@ -46,53 +58,80 @@ where
         + PartialOrd
         + Neg<Output = Scalar>
         + Sub<Output = Scalar>,
-    Scalar: fmt::Debug,
 {
-    let [xa0, xa1] = x
-        .clone()
-        .map(|i| (i.clone(), i.clone().abs(), i.clone() != i.abs()));
+    pub fn new(x: [Scalar; 2]) -> Option<Self> {
+        let [xa0, xa1] = x.map(|i| (i.clone(), i.clone().abs(), i.clone() != i.abs()));
 
-    let (min_value, max_value, flip) = match xa0.1.partial_cmp(&xa1.1)? {
-        Ordering::Less | Ordering::Equal => (xa0, xa1, false),
-        Ordering::Greater => (xa1, xa0, true),
-    };
-
-    let norm = DiagonalTaxicabNorm {
-        along_axis: max_value.1.clone() - min_value.1.clone(),
-        diagonal: min_value.1.clone(),
-    };
-
-    let mut ret = [
-        [Scalar::zero(), Scalar::zero()],
-        [norm.diagonal.clone(), norm.diagonal.clone()],
-        [norm.diagonal.clone(), max_value.1.clone()],
-        [Scalar::zero(), norm.along_axis.clone()],
-    ];
-
-    {
-        let mut neg_component = |comp: usize| {
-            for i in &mut ret[..] {
-                let new = -i[comp].clone();
-                i[comp] = new;
-            }
+        let (min_value, max_value, flip) = match xa0.1.partial_cmp(&xa1.1)? {
+            Ordering::Less | Ordering::Equal => (xa0, xa1, false),
+            Ordering::Greater => (xa1, xa0, true),
         };
 
-        if min_value.2 {
-            neg_component(0);
+        let norm = DiagonalTaxicabNorm {
+            along_axis: max_value.1.clone() - min_value.1.clone(),
+            diagonal: min_value.1.clone(),
+        };
+
+        Some(Self {
+            min_value,
+            max_value,
+            flip,
+            norm,
+        })
+    }
+
+    /// Flips a vector aligned to `[|short-axis|, |long-axis|]` to the normal representation by
+    /// reflecting it along the axes and the diagonal through [1, 1] as necessary.
+    fn refl_from_canon_direction(&self, pt: &mut [Scalar; 2]) {
+        {
+            let mut neg_component = |comp: usize| {
+                let new = -pt[comp].clone();
+                pt[comp] = new;
+            };
+
+            if self.min_value.2 {
+                neg_component(0);
+            }
+            if self.max_value.2 {
+                neg_component(1);
+            }
         }
-        if max_value.2 {
-            neg_component(1);
+
+        if self.flip {
+            pt.reverse();
         }
     }
 
-    if flip {
+    #[inline]
+    pub fn norm(&self) -> &DiagonalTaxicabNorm<Scalar> {
+        &self.norm
+    }
+
+    pub fn polygon(&self) -> [[Scalar; 2]; 4] {
+        let mut ret = [
+            [Scalar::zero(), Scalar::zero()],
+            [self.norm.diagonal.clone(), self.norm.diagonal.clone()],
+            [self.norm.diagonal.clone(), self.max_value.1.clone()],
+            [Scalar::zero(), self.norm.along_axis.clone()],
+        ];
         for i in &mut ret[..] {
-            i.reverse();
+            self.refl_from_canon_direction(i);
         }
+        ret
     }
 
-    debug_assert_eq!(&ret[2], &x);
-    Some(ret)
+    pub fn directions(&self) -> DtDirections<Scalar>
+    where
+        Scalar: FnOne,
+    {
+        let mut ret = DtDirections {
+            along_axis: [Scalar::zero(), Scalar::one()],
+            diagonal: [Scalar::one(), Scalar::one()],
+        };
+        self.refl_from_canon_direction(&mut ret.along_axis);
+        self.refl_from_canon_direction(&mut ret.diagonal);
+        ret
+    }
 }
 
 // re: mul_add, see https://github.com/rust-lang/rust/issues/137578
@@ -232,6 +271,23 @@ impl<Scalar: IsZero> IsZero for DiagonalTaxicabNorm<Scalar> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Compute the diagonal-taxicab polygon corresponding to the line segment `x`
+    fn diagonal_taxicab_polygon<Scalar>(x: [Scalar; 2]) -> Option<[[Scalar; 2]; 4]>
+    where
+        Scalar: Clone
+            + Abs<Output = Scalar>
+            + FnZero
+            + PartialOrd
+            + Neg<Output = Scalar>
+            + Sub<Output = Scalar>,
+        Scalar: core::fmt::Debug,
+    {
+        let tmp = DtPolygonData::new(x.clone())?;
+        let ret = tmp.polygon();
+        debug_assert_eq!(&ret[2], &x);
+        Some(ret)
+    }
 
     #[test]
     fn diagonal_taxicab_norm_f64() {
