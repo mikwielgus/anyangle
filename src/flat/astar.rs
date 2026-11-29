@@ -3,18 +3,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use alloc::{
-    collections::{BTreeMap, BTreeSet, BinaryHeap, btree_map},
-    vec,
+    collections::{BTreeSet, BinaryHeap, btree_map},
     vec::Vec,
 };
-use core::{cmp::Ordering, fmt, iter};
+use core::{fmt, iter};
 
 use approx::AbsDiffEq;
 use core::ops::Add;
 use numlike::elem::Zero;
 
 use super::{LayerIds, MultiLayerNavmesh, Topo2DComplex};
-use crate::LayerId;
+use crate::{
+    LayerId,
+    algo::best_paths::{BestPaths, Entry},
+};
 
 /// A node of a path from source to sink, including layer information
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -36,58 +38,10 @@ pub enum FunnelEntry<V> {
     LayerTransition(LayerId, LayerId),
 }
 
-struct BestPaths<S, T>(BTreeMap<Node<T>, Entry<S, T>>);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum BestPathKey<F, V> {
     Face(F),
     Vertex(V),
-}
-
-impl<S: Ord, T: Ord> BestPaths<S, T> {
-    fn reconstruct_path<'a>(&'a self, current: &'a Node<T>) -> Vec<&'a Node<T>> {
-        let mut current = current;
-        let mut ret = vec![current];
-        while let Some(Entry { key, .. }) = self.0.get(current) {
-            current = key;
-            ret.push(key);
-        }
-        ret.reverse();
-        ret
-    }
-}
-
-/// An annotated node or other key, for ranking in a binary heap.
-#[derive(Clone, Debug)]
-struct Entry<S, T> {
-    // end score = g_score + guessed_final_lower_score
-    score: S,
-    key: Node<T>,
-}
-
-impl<S: Ord, T: Ord> Ord for Entry<S, T> {
-    fn cmp(&self, other: &Self) -> Ordering {
-        // flip ordering on score
-        S::cmp(&other.score, &self.score).then_with(|| self.key.cmp(&other.key))
-    }
-}
-
-impl<S: Ord, T: Eq> Eq for Entry<S, T> {}
-
-impl<S: Ord, T: Ord> PartialOrd for Entry<S, T> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-impl<S: Ord, T: PartialEq> PartialEq for Entry<S, T> {
-    fn eq(&self, other: &Self) -> bool {
-        S::cmp(&self.score, &other.score) == Ordering::Equal && self.key == other.key
-    }
-    #[allow(clippy::partialeq_ne_impl)]
-    fn ne(&self, other: &Self) -> bool {
-        S::cmp(&self.score, &other.score) != Ordering::Equal || self.key != other.key
-    }
 }
 
 /// The constant environment during an A* search (i.e. what never changes during an [`astar`] invocation).
@@ -108,7 +62,7 @@ where
 {
     fn funnel(
         &self,
-        best_paths: &BestPaths<Score, BestPathKey<T::FaceId, T::VertexId>>,
+        best_paths: &BestPaths<Score, Node<BestPathKey<T::FaceId, T::VertexId>>>,
         // if intermed_end is set, then `best_paths` is only traversed up to that,
         // and `end` is assumed to be directly linked to that.
         intermed_end: Option<&Node<T::FaceId>>,
@@ -284,7 +238,7 @@ where
 
     fn calculate_score(
         &self,
-        best_paths: &BestPaths<Score, BestPathKey<T::FaceId, T::VertexId>>,
+        best_paths: &BestPaths<Score, Node<BestPathKey<T::FaceId, T::VertexId>>>,
         // if intermed_end is set, then `best_paths` is only traversed up to that,
         // and `end` is assumed to be directly linked to that.
         intermed_end: Option<&Node<T::FaceId>>,
@@ -323,8 +277,8 @@ where
 }
 
 pub struct Astar<'a, T: Topo2DComplex, Score, Pnf> {
-    best_paths: BestPaths<Score, BestPathKey<T::FaceId, T::VertexId>>,
-    heap: BinaryHeap<Entry<Score, T::FaceId>>,
+    best_paths: BestPaths<Score, Node<BestPathKey<T::FaceId, T::VertexId>>>,
+    heap: BinaryHeap<Entry<Score, Node<T::FaceId>>>,
     env: Environment<'a, T, Score, Pnf>,
 }
 
@@ -453,8 +407,8 @@ where
     Score: Clone + Ord + Zero + Add<Output = Score> + fmt::Debug,
     Pnf: Fn(&[T::Scalar; 2]) -> Score,
 {
-    let mut best_paths = BestPaths::<_, BestPathKey<_, _>>(Default::default());
-    let mut heap = BinaryHeap::<Entry<Score, T::FaceId>>::new();
+    let mut best_paths = BestPaths::<_, Node<BestPathKey<_, _>>>(Default::default());
+    let mut heap = BinaryHeap::<Entry<Score, Node<T::FaceId>>>::new();
     let env = Environment {
         mesh,
         point_norm,
