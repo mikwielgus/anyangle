@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use numlike::alg::PoringKit;
 use numlike::types::Vector2;
 
-pub struct Funnel<K> {
+pub struct PortalFunnel<K> {
     pub portals: Vec<[Vector2<K>; 2]>,
     pub apex: Vector2<K>,
     pub left: Vector2<K>,
@@ -21,7 +21,7 @@ pub struct Funnel<K> {
     pub right_index: usize,
 }
 
-impl<K: PoringKit> Funnel<K> {
+impl<K: PoringKit> PortalFunnel<K> {
     pub fn new(from: [K; 2], portals: Vec<[Vector2<K>; 2]>) -> Self {
         let from = Vector2::new(from[0].clone(), from[1].clone());
 

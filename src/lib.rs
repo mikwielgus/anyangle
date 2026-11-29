@@ -9,7 +9,6 @@ extern crate alloc;
 
 pub mod algo;
 pub mod flat;
-pub mod funnel;
 mod layer;
 pub mod math;
 pub mod mesh;
