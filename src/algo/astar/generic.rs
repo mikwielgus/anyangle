@@ -114,11 +114,13 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
         while let Some(node) = self.frontier.pop() {
             let best_g = *self.g_scores.get(&node.graph_node).unwrap();
 
-            if node.g_score <= best_g {
-                return Some(self.curr_graph_node().clone());
+            if node.g_score > best_g {
+                continue;
             }
 
             self.curr_node = node;
+
+            return Some(self.curr_graph_node().clone());
         }
 
         None
