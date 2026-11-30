@@ -2,7 +2,10 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use core::{cmp::Ordering, ops::Add};
+use core::{
+    cmp::Ordering,
+    ops::{Add, ControlFlow},
+};
 
 use alloc::{
     collections::{BTreeMap, BinaryHeap, btree_map::Entry},
@@ -73,7 +76,7 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
         }
     }
 
-    pub fn expand(&mut self, new_nodes: &[(S, S, N)]) -> Option<N> {
+    pub fn expand(&mut self, new_nodes: &[(S, S, N)]) -> ControlFlow<(), N> {
         for new_node in new_nodes {
             self.push(new_node.clone());
         }
@@ -109,7 +112,7 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
         });
     }
 
-    fn pop(&mut self) -> Option<N> {
+    fn pop(&mut self) -> ControlFlow<(), N> {
         // Loop to skip all nodes with better f but still worse g.
         while let Some(node) = self.frontier.pop() {
             let best_g = *self.g_scores.get(&node.graph_node).unwrap();
@@ -120,10 +123,10 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
 
             self.curr_node = node;
 
-            return Some(self.curr_graph_node().clone());
+            return ControlFlow::Continue(self.curr_graph_node().clone());
         }
 
-        None
+        ControlFlow::Break(())
     }
 
     pub fn reconstruct_path(&self, end: &N) -> Vec<N> {
