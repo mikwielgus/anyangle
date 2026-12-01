@@ -14,7 +14,7 @@ use alloc::{
 };
 
 #[derive(Clone)]
-struct GraphAstarFrontierNode<N, S> {
+pub struct GraphAstarFrontierNode<N, S> {
     pub f_score: S,
     pub g_score: S,
     pub graph_node: N,
@@ -47,14 +47,19 @@ impl<N: Ord, S: Ord> Ord for GraphAstarFrontierNode<N, S> {
     }
 }
 
-pub struct Astar<N, S> {
+pub struct GraphAstar<N, S> {
     frontier: BinaryHeap<GraphAstarFrontierNode<N, S>>,
     g_scores: BTreeMap<N, S>,
     came_from: BTreeMap<N, N>,
     curr_node: GraphAstarFrontierNode<N, S>,
+    goal: N,
 }
 
-impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
+impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> GraphAstar<N, S> {
+    pub fn goal(&self) -> &N {
+        &self.goal
+    }
+
     pub fn curr_node(&self) -> &GraphAstarFrontierNode<N, S> {
         &self.curr_node
     }
@@ -63,7 +68,7 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
         &self.curr_node.graph_node
     }
 
-    pub fn new(start: N) -> Self {
+    pub fn new(start: N, goal: N) -> Self {
         Self {
             frontier: BinaryHeap::new(),
             g_scores: BTreeMap::from([(start.clone(), S::default())]),
@@ -73,10 +78,15 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
                 g_score: S::default(),
                 graph_node: start,
             },
+            goal,
         }
     }
 
-    pub fn expand(&mut self, new_nodes: &[(S, S, N)]) -> ControlFlow<(), N> {
+    pub fn expand(&mut self, new_nodes: &[(S, S, N)]) -> ControlFlow<Option<&mut Self>, N> {
+        if self.curr_graph_node() == self.goal() {
+            return ControlFlow::Break(Some(self));
+        }
+
         for new_node in new_nodes {
             self.push(new_node.clone());
         }
@@ -112,7 +122,7 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
         });
     }
 
-    fn pop(&mut self) -> ControlFlow<(), N> {
+    fn pop(&mut self) -> ControlFlow<Option<&mut Self>, N> {
         // Loop to skip all nodes with better f but still worse g.
         while let Some(node) = self.frontier.pop() {
             let best_g = *self.g_scores.get(&node.graph_node).unwrap();
@@ -126,10 +136,10 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> Astar<N, S> {
             return ControlFlow::Continue(self.curr_graph_node().clone());
         }
 
-        ControlFlow::Break(())
+        ControlFlow::Break(None)
     }
 
-    pub fn reconstruct_path(&self, end: &N) -> Vec<N> {
+    pub fn reconstruct_path_to(&self, end: &N) -> Vec<N> {
         let mut path = vec![end.clone()];
         let mut current = end;
 
