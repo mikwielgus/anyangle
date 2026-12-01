@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 anyangle contributors
+#
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[package]
+name = "diagonal-taxicab-single"
+description = "Renderer frontend to render a single diagonal taxicab to SVG"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyangle = { path = "../.." }
+clap = { version = "~4.6.10", features = ["cargo"] }
