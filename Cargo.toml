@@ -29,7 +29,7 @@ edition = "2024"
 serde = ["dep:serde", "rstared/serde"]
 
 [dependencies]
-approx = ">= 0.4.0, < 0.6.0"
+approx = ">= 0.4.0, < 0.8.0"
 bit-set.workspace = true
 i_triangle.workspace = true
 nonany = "0.3"
