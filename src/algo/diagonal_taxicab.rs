@@ -104,7 +104,7 @@ pub fn render_subdivide<Scalar, T, Es, R, MainR, Fs, Fi>(
 where
     Scalar: Abs<Output = Scalar> + Div<Output = Scalar> + AddAssign + Gcd + ToringKit,
     <Scalar as Gcd>::Output: Clone + Into<Scalar> + TryInto<usize>,
-    Fs: FnOnce(&DiagonalTaxicabNorm<Scalar>) -> Result<T, Es>,
+    Fs: FnOnce(&Norm<Scalar>) -> Result<T, Es>,
     Fi: FnMut(&T, &[[Scalar; 2]; 2]) -> R,
     MainR: iter::FromIterator<R>,
 {
@@ -112,7 +112,7 @@ where
     use SubdivideError as Sde;
 
     let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [start_point.clone(), end_point.clone()];
-    let Some(dgtc_polygon_data) = DtPolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])
+    let Some(dgtc_polygon_data) = PolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])
     else {
         return Err(Sde::Incomparable);
     };
@@ -133,7 +133,7 @@ where
     let gcd = norm.along_axis.clone().gcd(norm.diagonal.clone());
     let gcd_scalar: Scalar = gcd.clone().into();
     let gcd_usize: usize = gcd.clone().try_into().map_err(Sde::GcdIntoUsize)?;
-    let norm_for_steps = DiagonalTaxicabNorm {
+    let norm_for_steps = Norm {
         along_axis: norm.along_axis.clone() / gcd_scalar.clone(),
         diagonal: norm.diagonal.clone() / gcd_scalar,
     };
@@ -188,7 +188,7 @@ where
         Abs<Output = Scalar> + Div<Output = Scalar> + Gcd<Output = Scalar> + ToringKit + OverlayInt,
 {
     let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [*start_point, *end_point];
-    let dgtc_polygon_data = DtPolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])?;
+    let dgtc_polygon_data = PolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])?;
     let norm = dgtc_polygon_data.norm();
 
     match (norm.along_axis.is_zero(), norm.diagonal.is_zero()) {
@@ -202,7 +202,7 @@ where
     let dgtc_directions = dgtc_polygon_data.directions();
     // TODO: gcd limiting?
     let gcd = norm.along_axis.gcd(norm.diagonal);
-    let norm_for_steps = DiagonalTaxicabNorm {
+    let norm_for_steps = Norm {
         along_axis: norm.along_axis / gcd,
         diagonal: norm.diagonal / gcd,
     };
@@ -252,7 +252,7 @@ where
     let mut best_paths = BestPaths::new();
 
     let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [*start_point, *end_point];
-    let dgtc_polygon_data = DtPolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])?;
+    let dgtc_polygon_data = PolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])?;
 
     heap.push(Entry {
         score: Score::default(),
@@ -323,7 +323,7 @@ where
                 continue;
             }
 
-            // TODO: checked_sub for DiagonalTaxicabNorm?
+            // TODO: checked_sub for Norm?
             if last_norm.along_axis < delta_along_axis || last_norm.diagonal < delta_diagonal {
                 continue;
             }
@@ -347,7 +347,7 @@ where
                     key: (
                         cur_point,
                         last_norm
-                            - DiagonalTaxicabNorm {
+                            - Norm {
                                 along_axis: delta_along_axis,
                                 diagonal: delta_diagonal,
                             },

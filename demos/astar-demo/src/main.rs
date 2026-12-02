@@ -7,7 +7,7 @@ use anyangle::{
         FrozenTesselation, GetLayerIds, LayerIds, Tesselation, Topo2DComplex,
         astar::{Endpoint, FunnelEntry, Node, astar},
     },
-    math::diagonal_taxicab::DiagonalTaxicabNorm,
+    math::diagonal_taxicab::Norm as DiagonalTaxicabNorm,
 };
 use core::ops::ControlFlow;
 use macroquad::prelude::*;

@@ -8,7 +8,7 @@ use anyangle::{
         FrozenTesselation, LayerIds, Tesselation, Topo2DComplex,
         astar::{Endpoint, FunnelEntry, Output, astar},
     },
-    math::diagonal_taxicab::DiagonalTaxicabNorm,
+    math::diagonal_taxicab::Norm as DiagonalTaxicabNorm,
     mlfa::{Contours, Navmesher, PolygonWithData},
 };
 use core::ops::ControlFlow;

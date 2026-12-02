@@ -12,12 +12,12 @@ use numlike::elem::{AssocConstZero, FnOne, FnZero, IsZero};
 use numlike::fns::Abs;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct DiagonalTaxicabNorm<Scalar> {
+pub struct Norm<Scalar> {
     pub along_axis: Scalar,
     pub diagonal: Scalar,
 }
 
-impl<Scalar> DiagonalTaxicabNorm<Scalar>
+impl<Scalar> Norm<Scalar>
 where
     Scalar: Clone + Abs<Output = Scalar> + PartialOrd + Sub<Output = Scalar>,
 {
@@ -37,11 +37,11 @@ where
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct DtPolygonData<Scalar> {
+pub struct PolygonData<Scalar> {
     min_value: (Scalar, Scalar, bool),
     max_value: (Scalar, Scalar, bool),
     flip: bool,
-    norm: DiagonalTaxicabNorm<Scalar>,
+    norm: Norm<Scalar>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -50,7 +50,7 @@ pub struct DtDirections<Scalar> {
     pub diagonal: [Scalar; 2],
 }
 
-impl<Scalar> DtPolygonData<Scalar>
+impl<Scalar> PolygonData<Scalar>
 where
     Scalar: Clone
         + Abs<Output = Scalar>
@@ -67,7 +67,7 @@ where
             Ordering::Greater => (xa1, xa0, true),
         };
 
-        let norm = DiagonalTaxicabNorm {
+        let norm = Norm {
             along_axis: max_value.1.clone() - min_value.1.clone(),
             diagonal: min_value.1.clone(),
         };
@@ -103,7 +103,7 @@ where
     }
 
     #[inline]
-    pub fn norm(&self) -> &DiagonalTaxicabNorm<Scalar> {
+    pub fn norm(&self) -> &Norm<Scalar> {
         &self.norm
     }
 
@@ -136,27 +136,27 @@ where
 
 // re: mul_add, see https://github.com/rust-lang/rust/issues/137578
 
-impl<Scalar> From<DiagonalTaxicabNorm<Scalar>> for f32
+impl<Scalar> From<Norm<Scalar>> for f32
 where
     Scalar: Into<Self>,
 {
-    fn from(x: DiagonalTaxicabNorm<Scalar>) -> Self {
+    fn from(x: Norm<Scalar>) -> Self {
         // core::f32::consts::SQRT_2.mul_add(x.diagonal.into(), x.along_axis.into())
         core::f32::consts::SQRT_2 * x.diagonal.into() + x.along_axis.into()
     }
 }
 
-impl<Scalar> From<DiagonalTaxicabNorm<Scalar>> for f64
+impl<Scalar> From<Norm<Scalar>> for f64
 where
     Scalar: Into<Self>,
 {
-    fn from(x: DiagonalTaxicabNorm<Scalar>) -> Self {
+    fn from(x: Norm<Scalar>) -> Self {
         // core::f64::consts::SQRT_2.mul_add(x.diagonal.into(), x.along_axis.into())
         core::f64::consts::SQRT_2 * x.diagonal.into() + x.along_axis.into()
     }
 }
 
-impl<Scalar: Add<Output = Scalar>> Add for DiagonalTaxicabNorm<Scalar> {
+impl<Scalar: Add<Output = Scalar>> Add for Norm<Scalar> {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self {
@@ -167,7 +167,7 @@ impl<Scalar: Add<Output = Scalar>> Add for DiagonalTaxicabNorm<Scalar> {
     }
 }
 
-impl<Scalar: Sub<Output = Scalar>> Sub for DiagonalTaxicabNorm<Scalar> {
+impl<Scalar: Sub<Output = Scalar>> Sub for Norm<Scalar> {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self {
@@ -178,21 +178,21 @@ impl<Scalar: Sub<Output = Scalar>> Sub for DiagonalTaxicabNorm<Scalar> {
     }
 }
 
-impl<Scalar: AddAssign> AddAssign for DiagonalTaxicabNorm<Scalar> {
+impl<Scalar: AddAssign> AddAssign for Norm<Scalar> {
     fn add_assign(&mut self, rhs: Self) {
         self.along_axis += rhs.along_axis;
         self.diagonal += rhs.diagonal;
     }
 }
 
-impl<Scalar: SubAssign> SubAssign for DiagonalTaxicabNorm<Scalar> {
+impl<Scalar: SubAssign> SubAssign for Norm<Scalar> {
     fn sub_assign(&mut self, rhs: Self) {
         self.along_axis -= rhs.along_axis;
         self.diagonal -= rhs.diagonal;
     }
 }
 
-impl<Scalar> PartialOrd for DiagonalTaxicabNorm<Scalar>
+impl<Scalar> PartialOrd for Norm<Scalar>
 where
     Scalar: Clone + Ord + Add<Output = Scalar> + Mul<Output = Scalar> + Sub<Output = Scalar>,
 {
@@ -202,7 +202,7 @@ where
     }
 }
 
-impl<Scalar> Ord for DiagonalTaxicabNorm<Scalar>
+impl<Scalar> Ord for Norm<Scalar>
 where
     Scalar: Clone + Ord + Add<Output = Scalar> + Mul<Output = Scalar> + Sub<Output = Scalar>,
 {
@@ -225,7 +225,7 @@ where
     }
 }
 
-impl<Scalar> AbsDiffEq for DiagonalTaxicabNorm<Scalar>
+impl<Scalar> AbsDiffEq for Norm<Scalar>
 where
     Scalar: AbsDiffEq,
     Scalar::Epsilon: Clone,
@@ -243,7 +243,7 @@ where
     }
 }
 
-impl<Scalar: FnZero> FnZero for DiagonalTaxicabNorm<Scalar> {
+impl<Scalar: FnZero> FnZero for Norm<Scalar> {
     fn zero() -> Self {
         Self {
             along_axis: Scalar::zero(),
@@ -252,7 +252,7 @@ impl<Scalar: FnZero> FnZero for DiagonalTaxicabNorm<Scalar> {
     }
 }
 
-impl<Scalar: AssocConstZero<Value = Scalar>> AssocConstZero for DiagonalTaxicabNorm<Scalar> {
+impl<Scalar: AssocConstZero<Value = Scalar>> AssocConstZero for Norm<Scalar> {
     type Value = Self;
 
     const ZERO: Self = Self {
@@ -261,7 +261,7 @@ impl<Scalar: AssocConstZero<Value = Scalar>> AssocConstZero for DiagonalTaxicabN
     };
 }
 
-impl<Scalar: IsZero> IsZero for DiagonalTaxicabNorm<Scalar> {
+impl<Scalar: IsZero> IsZero for Norm<Scalar> {
     #[inline]
     fn is_zero(self) -> bool {
         self.along_axis.is_zero() && self.diagonal.is_zero()
@@ -273,7 +273,7 @@ mod tests {
     use super::*;
 
     /// Compute the diagonal-taxicab polygon corresponding to the line segment `x`
-    fn diagonal_taxicab_polygon<Scalar>(x: [Scalar; 2]) -> Option<[[Scalar; 2]; 4]>
+    fn polygon<Scalar>(x: [Scalar; 2]) -> Option<[[Scalar; 2]; 4]>
     where
         Scalar: Clone
             + Abs<Output = Scalar>
@@ -283,73 +283,70 @@ mod tests {
             + Sub<Output = Scalar>,
         Scalar: core::fmt::Debug,
     {
-        let tmp = DtPolygonData::new(x.clone())?;
+        let tmp = PolygonData::new(x.clone())?;
         let ret = tmp.polygon();
         debug_assert_eq!(&ret[2], &x);
         Some(ret)
     }
 
     #[test]
-    fn diagonal_taxicab_norm_f64() {
+    fn norm_f64() {
         use approx::AbsDiffEq;
         assert!(
-            f64::from(DiagonalTaxicabNorm::<f64>::new([8., 8.]).unwrap())
+            f64::from(Norm::<f64>::new([8., 8.]).unwrap())
                 .abs_diff_eq(&11.313708498984761, f64::EPSILON),
         );
         assert!(
-            f64::from(DiagonalTaxicabNorm::<f64>::new([8., 10.343]).unwrap())
+            f64::from(Norm::<f64>::new([8., 10.343]).unwrap())
                 .abs_diff_eq(&13.656708498984761, f64::EPSILON),
         );
-        assert!(
-            f64::from(DiagonalTaxicabNorm::<f64>::new([0., 16.]).unwrap())
-                .abs_diff_eq(&16., f64::EPSILON),
-        );
+        assert!(f64::from(Norm::<f64>::new([0., 16.]).unwrap()).abs_diff_eq(&16., f64::EPSILON),);
     }
 
     #[test]
-    fn diagonal_taxicab_norm_i32() {
+    fn norm_i32() {
         assert_eq!(
-            DiagonalTaxicabNorm::<i32>::new([8, 8]),
-            Some(DiagonalTaxicabNorm {
+            Norm::<i32>::new([8, 8]),
+            Some(Norm {
                 along_axis: 0,
                 diagonal: 8,
             })
         );
         assert_eq!(
-            DiagonalTaxicabNorm::<i32>::new([8, 10]),
-            Some(DiagonalTaxicabNorm {
+            Norm::<i32>::new([8, 10]),
+            Some(Norm {
                 along_axis: 2,
                 diagonal: 8,
             })
         );
         assert!(
-            DiagonalTaxicabNorm {
+            Norm {
                 along_axis: 0,
                 diagonal: 8,
-            } < DiagonalTaxicabNorm {
+            } < Norm {
                 along_axis: 2,
                 diagonal: 8,
             }
         );
         assert_eq!(
-            DiagonalTaxicabNorm::<i32>::new([10, 8]),
-            Some(DiagonalTaxicabNorm {
+            Norm::<i32>::new([10, 8]),
+            Some(Norm {
                 along_axis: 2,
                 diagonal: 8,
             })
         );
         assert_eq!(
-            DiagonalTaxicabNorm::<i32>::new([0, 16]),
-            Some(DiagonalTaxicabNorm {
+            Norm::<i32>::new([0, 16]),
+            Some(Norm {
                 along_axis: 16,
                 diagonal: 0,
             })
         );
         assert!(
-            DiagonalTaxicabNorm {
+            Norm {
                 along_axis: 2,
                 diagonal: 8,
-            } < DiagonalTaxicabNorm {
+            } < Norm {
                 along_axis: 16,
                 diagonal: 0,
             }
@@ -358,17 +355,17 @@ mod tests {
 
     #[test]
     fn dt_polygon00() {
-        let _ = diagonal_taxicab_polygon::<i32>([3, 5]).unwrap();
-        let _ = diagonal_taxicab_polygon::<i32>([5, 3]).unwrap();
+        let _ = polygon::<i32>([3, 5]).unwrap();
+        let _ = polygon::<i32>([5, 3]).unwrap();
 
-        let _ = diagonal_taxicab_polygon::<i32>([3, 10]).unwrap();
-        let _ = diagonal_taxicab_polygon::<i32>([3, -10]).unwrap();
-        let _ = diagonal_taxicab_polygon::<i32>([-3, 10]).unwrap();
-        let _ = diagonal_taxicab_polygon::<i32>([-3, -10]).unwrap();
+        let _ = polygon::<i32>([3, 10]).unwrap();
+        let _ = polygon::<i32>([3, -10]).unwrap();
+        let _ = polygon::<i32>([-3, 10]).unwrap();
+        let _ = polygon::<i32>([-3, -10]).unwrap();
 
-        let _ = diagonal_taxicab_polygon::<i32>([10, 3]).unwrap();
-        let _ = diagonal_taxicab_polygon::<i32>([-10, 3]).unwrap();
-        let _ = diagonal_taxicab_polygon::<i32>([10, -3]).unwrap();
-        let _ = diagonal_taxicab_polygon::<i32>([-10, -3]).unwrap();
+        let _ = polygon::<i32>([10, 3]).unwrap();
+        let _ = polygon::<i32>([-10, 3]).unwrap();
+        let _ = polygon::<i32>([10, -3]).unwrap();
+        let _ = polygon::<i32>([-10, -3]).unwrap();
     }
 }
