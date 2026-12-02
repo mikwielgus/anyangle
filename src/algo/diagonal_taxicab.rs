@@ -28,7 +28,7 @@ fn check_contained_in_all<Scalar>(
 where
     Scalar: OverlayInt,
 {
-    let point: IntPoint<Scalar> = point.clone().into();
+    let point: IntPoint<Scalar> = (*point).into();
     intersection
         .iter()
         .all(|polygon| polygon.contains_point(point))
@@ -187,44 +187,44 @@ where
     Scalar:
         Abs<Output = Scalar> + Div<Output = Scalar> + Gcd<Output = Scalar> + ToringKit + OverlayInt,
 {
-    let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [start_point.clone(), end_point.clone()];
+    let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [*start_point, *end_point];
     let dgtc_polygon_data = DtPolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])?;
     let norm = dgtc_polygon_data.norm();
 
     match (norm.along_axis.is_zero(), norm.diagonal.is_zero()) {
         (false, false) => {}
-        (true, true) => return Some(vec![start_point.clone()]),
+        (true, true) => return Some(vec![*start_point]),
 
         // only either along axis or diagonal, direct connection allowed
-        (true, false) | (false, true) => return Some(vec![start_point.clone(), end_point.clone()]),
+        (true, false) | (false, true) => return Some(vec![*start_point, *end_point]),
     }
 
     let dgtc_directions = dgtc_polygon_data.directions();
     // TODO: gcd limiting?
-    let gcd = norm.along_axis.clone().gcd(norm.diagonal.clone());
+    let gcd = norm.along_axis.gcd(norm.diagonal);
     let norm_for_steps = DiagonalTaxicabNorm {
-        along_axis: norm.along_axis.clone() / gcd.clone(),
-        diagonal: norm.diagonal.clone() / gcd.clone(),
+        along_axis: norm.along_axis / gcd,
+        diagonal: norm.diagonal / gcd,
     };
 
     let mut ret = Vec::new();
-    let mut last_point = start_point.clone();
+    let mut last_point = *start_point;
 
-    let mut norm = norm.clone();
+    let mut norm = *norm;
     while !norm.along_axis.is_zero() && !norm.diagonal.is_zero() {
         ret.push(last_point);
-        norm = norm.clone() - norm_for_steps.clone();
-        last_point[0] += norm_for_steps.along_axis.clone() * dgtc_directions.along_axis[0].clone();
-        last_point[1] += norm_for_steps.along_axis.clone() * dgtc_directions.along_axis[1].clone();
+        norm = norm - norm_for_steps;
+        last_point[0] += norm_for_steps.along_axis * dgtc_directions.along_axis[0];
+        last_point[1] += norm_for_steps.along_axis * dgtc_directions.along_axis[1];
         ret.push(last_point);
-        last_point[0] += norm_for_steps.diagonal.clone() * dgtc_directions.diagonal[0].clone();
-        last_point[1] += norm_for_steps.diagonal.clone() * dgtc_directions.diagonal[1].clone();
+        last_point[0] += norm_for_steps.diagonal * dgtc_directions.diagonal[0];
+        last_point[1] += norm_for_steps.diagonal * dgtc_directions.diagonal[1];
     }
 
-    ret.push(last_point.clone());
+    ret.push(last_point);
     if last_point != *end_point {
         // only either along axis or diagonal, direct connection allowed
-        ret.push(end_point.clone());
+        ret.push(*end_point);
     }
 
     // TODO: check that the result is contained in poly_area.
@@ -251,12 +251,12 @@ where
     let mut heap = BinaryHeap::new();
     let mut best_paths = BestPaths::new();
 
-    let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [start_point.clone(), end_point.clone()];
+    let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [*start_point, *end_point];
     let dgtc_polygon_data = DtPolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])?;
 
     heap.push(Entry {
         score: Score::default(),
-        key: (start_point.clone(), dgtc_polygon_data.norm().clone()),
+        key: (*start_point, *dgtc_polygon_data.norm()),
     });
 
     // TODO: use smallvec?
@@ -267,7 +267,7 @@ where
         dgtc_polygon_data.norm().along_axis.is_zero(),
         dgtc_polygon_data.norm().diagonal.is_zero(),
     ) {
-        (true, true) => return Some(vec![start_point.clone()]),
+        (true, true) => return Some(vec![*start_point]),
         (true, false) | (false, true) => intersections.push(poly_area),
         (false, false) => {
             let dgtc_polygon: Vec<_> = dgtc_polygon_data
@@ -315,8 +315,8 @@ where
             (&dgtc_directions.diagonal, Scalar::zero(), Scalar::one()),
         ] {
             let cur_point = [
-                last_point[0].clone() + next_offset[0].clone(),
-                last_point[1].clone() + next_offset[1].clone(),
+                last_point[0] + next_offset[0],
+                last_point[1] + next_offset[1],
             ];
 
             if !check_contained_in_all(&cur_point, &intersections) {
@@ -331,11 +331,11 @@ where
             if let Some(score) = penalty(&cur_point) {
                 // TODO: replace last point if it points into the same direction
                 let new_full_score = prev_score.clone() + score;
-                match best_paths.0.entry(cur_point.clone()) {
+                match best_paths.0.entry(cur_point) {
                     BtmEntry::Vacant(vac) => {
                         vac.insert(Entry {
                             score: (),
-                            key: last_point.clone(),
+                            key: last_point,
                         });
                     }
                     BtmEntry::Occupied(_) => {
