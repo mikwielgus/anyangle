@@ -5,13 +5,15 @@
 
 use alloc::collections::{BinaryHeap, btree_map::Entry as BtmEntry};
 use alloc::{vec, vec::Vec};
-use core::ops::{Add, Div};
+use core::iter;
+use core::ops::{Add, AddAssign, Div};
 
 use i_triangle::i_overlay::core::{
     integer::OverlayInt, overlay::ShapeType, relate::PredicateOverlay,
 };
 use i_triangle::i_overlay::i_shape::int::{IntPoint, path::ContourExtension};
 use numlike::alg::ToringKit;
+use numlike::elem::IsZero;
 use numlike::fns::{Abs, Gcd, Pow};
 
 use super::best_paths::{BestPaths, Entry};
@@ -54,6 +56,119 @@ where
             .pow(amplification.clone()),
         )
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubdivideError<S, G> {
+    /// Unable to compare the given coordinates
+    /// ⇒ impossible to route,
+    Incomparable,
+
+    /// User-supplied `setup` function failed
+    Setup(S),
+
+    /// Unable to turn the GCD into an `usize`
+    GcdIntoUsize(G),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubdivideData<Scalar, T> {
+    /// The endpoints of the input coincide
+    /// ⇒ nothing to route
+    SinglePoint([Scalar; 2]),
+
+    /// The endpoints are already aligned to the 45° grid
+    /// ⇒ nothing to route, direct connection works
+    Aligned([[Scalar; 2]; 2]),
+
+    /// All remaining cases
+    Complex(T),
+}
+
+/// This function subdivides the given path along the points of the direct connections between
+/// them where they exactly meet the grid, and calls the `inner` function for each part.
+///
+/// Each part is called on a segment with a norm that is equal along all calls,
+/// so before invoking `inner` for each one, it calls `setup` such that one can do
+/// precomputation of things that will be the same in each part,
+/// e.g. compute a set of possibly shared renderings,
+/// and each `inner` invocation just has to decide which one to use.
+pub fn render_subdivide<Scalar, T, Es, R, MainR, Fs, Fi>(
+    [start_point, end_point]: &[[Scalar; 2]; 2],
+    setup: Fs,
+    mut inner: Fi,
+) -> Result<
+    SubdivideData<Scalar, MainR>,
+    SubdivideError<Es, <<Scalar as Gcd>::Output as TryInto<usize>>::Error>,
+>
+where
+    Scalar: Abs<Output = Scalar> + Div<Output = Scalar> + AddAssign + Gcd + ToringKit,
+    <Scalar as Gcd>::Output: Clone + Into<Scalar> + TryInto<usize>,
+    Fs: FnOnce(&DiagonalTaxicabNorm<Scalar>) -> Result<T, Es>,
+    Fi: FnMut(&T, &[[Scalar; 2]; 2]) -> R,
+    MainR: iter::FromIterator<R>,
+{
+    use SubdivideData as Sdd;
+    use SubdivideError as Sde;
+
+    let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [start_point.clone(), end_point.clone()];
+    let Some(dgtc_polygon_data) = DtPolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])
+    else {
+        return Err(Sde::Incomparable);
+    };
+    let norm = dgtc_polygon_data.norm();
+
+    match (
+        norm.along_axis.clone().is_zero(),
+        norm.diagonal.clone().is_zero(),
+    ) {
+        (false, false) => {}
+        (true, true) => return Ok(Sdd::SinglePoint(start_point.clone())),
+        (true, false) | (false, true) => {
+            return Ok(Sdd::Aligned([start_point.clone(), end_point.clone()]));
+        }
+    }
+
+    let dgtc_directions = dgtc_polygon_data.directions();
+    let gcd = norm.along_axis.clone().gcd(norm.diagonal.clone());
+    let gcd_scalar: Scalar = gcd.clone().into();
+    let gcd_usize: usize = gcd.clone().try_into().map_err(Sde::GcdIntoUsize)?;
+    let norm_for_steps = DiagonalTaxicabNorm {
+        along_axis: norm.along_axis.clone() / gcd_scalar.clone(),
+        diagonal: norm.diagonal.clone() / gcd_scalar,
+    };
+
+    let ctx = match setup(&norm_for_steps) {
+        Ok(ctx) => ctx,
+        Err(e) => return Err(Sde::Setup(e)),
+    };
+
+    let mut points: Vec<[Scalar; 2]> = Vec::with_capacity(gcd_usize.checked_add(1).unwrap());
+    {
+        let offsets = [
+            norm_for_steps.along_axis.clone() * dgtc_directions.along_axis[0].clone()
+                + norm_for_steps.diagonal.clone() * dgtc_directions.diagonal[0].clone(),
+            norm_for_steps.along_axis.clone() * dgtc_directions.along_axis[1].clone()
+                + norm_for_steps.diagonal.clone() * dgtc_directions.diagonal[1].clone(),
+        ];
+
+        let mut last_point = start_point.clone();
+        let mut norm = norm.clone();
+        while !norm.clone().is_zero() {
+            points.push(last_point.clone());
+            norm = norm.clone() - norm_for_steps.clone();
+            last_point[0] += offsets[0].clone();
+            last_point[1] += offsets[1].clone();
+        }
+        points.push(last_point.clone());
+    }
+
+    Ok(Sdd::Complex(
+        points
+            .array_windows::<2>()
+            .map(move |i| inner(&ctx, i))
+            .collect(),
+    ))
 }
 
 #[doc(hidden)]
