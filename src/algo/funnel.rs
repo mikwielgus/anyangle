@@ -4,9 +4,9 @@
 //! An implementation of the [simple stupid funnel
 //! algorithm](https://digestingduck.blogspot.com/2010/03/simple-stupid-funnel-algorithm.html).
 
-use core::ops::{ControlFlow, Mul, Sub};
-
 use alloc::vec::Vec;
+use core::ops::ControlFlow;
+
 use numlike::alg::PoringKit;
 use numlike::types::Vector2;
 

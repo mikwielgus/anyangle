@@ -142,7 +142,7 @@ async fn draw_navmesh(
         let mut face_vertices = face_vertices
             .map(|i| viewport.translate(i))
             .collect::<Vec<_>>();
-        face_vertices.push(face_vertices.first().unwrap().clone());
+        face_vertices.push(*face_vertices.first().unwrap());
         for v in face_vertices.windows(2) {
             draw_line(v[0].x, v[0].y, v[1].x, v[1].y, thickness, color);
         }

@@ -7,7 +7,7 @@ use core::cmp::Ordering;
 
 pub struct BestPaths<S, T>(pub BTreeMap<T, Entry<S, T>>);
 
-impl<S: Ord, T: Ord> BestPaths<S, T> {
+impl<S, T: Ord> BestPaths<S, T> {
     #[inline]
     pub fn new() -> Self {
         Self(BTreeMap::new())
@@ -22,6 +22,13 @@ impl<S: Ord, T: Ord> BestPaths<S, T> {
         }
         ret.reverse();
         ret
+    }
+}
+
+impl<S, T: Ord> Default for BestPaths<S, T> {
+    #[inline]
+    fn default() -> Self {
+        Self::new()
     }
 }
 

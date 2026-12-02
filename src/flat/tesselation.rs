@@ -554,9 +554,9 @@ impl<Scalar, T> FrozenTesselation<Scalar, T> {
 
     /// Returns an iterator over the coordinates of the faces
     /// (resolving one level of indirection).
-    pub fn faces_coordinates<'s>(
-        &'s self,
-    ) -> impl Iterator<Item = (&'s FrozenFace<T>, impl Iterator<Item = &'s [Scalar; 2]>)> {
+    pub fn faces_coordinates(
+        &self,
+    ) -> impl Iterator<Item = (&FrozenFace<T>, impl Iterator<Item = &[Scalar; 2]>)> {
         self.faces.iter().map(|face| {
             (
                 face,

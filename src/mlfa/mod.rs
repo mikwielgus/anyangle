@@ -4,7 +4,5 @@
 
 mod navmesher;
 
-use alloc::vec::Vec;
-
 pub use navmesher::Navmesher;
 pub use polygon_unionfind::{Contours, Laminate, PolygonWithData};

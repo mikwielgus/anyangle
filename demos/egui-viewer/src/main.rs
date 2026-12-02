@@ -588,10 +588,9 @@ impl ViewerApp {
             ui.label("Interlaminas");
 
             let n_inter = self.interlamina_visible.len();
-
-            for i in 0..n_inter {
+            for (i, v) in self.interlamina_visible.iter_mut().enumerate() {
                 ui.checkbox(
-                    &mut self.interlamina_visible[i],
+                    v,
                     egui::RichText::new(format!("between {i} and {}", i + 1))
                         .color(interlamina_color(i, n_inter)),
                 );
