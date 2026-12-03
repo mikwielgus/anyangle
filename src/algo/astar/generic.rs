@@ -2,10 +2,9 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use core::{
-    cmp::Ordering,
-    ops::{Add, ControlFlow},
-};
+use numlike::alg::AddTomagmaKit;
+
+use core::{cmp::Ordering, ops::ControlFlow};
 
 use alloc::{
     collections::{BTreeMap, BinaryHeap, btree_map::Entry},
@@ -55,7 +54,7 @@ pub struct GraphAstar<N, S> {
     goal: N,
 }
 
-impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> GraphAstar<N, S> {
+impl<N: Clone + Ord, S: AddTomagmaKit> GraphAstar<N, S> {
     pub fn goal(&self) -> &N {
         &self.goal
     }
@@ -95,7 +94,7 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> GraphAstar<N,
     }
 
     fn push(&mut self, new_node: (S, S, N)) {
-        let curr_g_score = *self.g_scores.get(self.curr_graph_node()).unwrap();
+        let curr_g_score = self.g_scores.get(self.curr_graph_node()).cloned().unwrap();
         let (edge_g_cost, h_heuristic, new_graph_node) = new_node;
         let tentative_g = curr_g_score + edge_g_cost;
 
@@ -105,10 +104,10 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> GraphAstar<N,
                     return;
                 }
 
-                entry.insert(tentative_g);
+                entry.insert(tentative_g.clone());
             }
             Entry::Vacant(entry) => {
-                entry.insert(tentative_g);
+                entry.insert(tentative_g.clone());
             }
         }
 
@@ -116,7 +115,7 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> GraphAstar<N,
             .insert(new_graph_node.clone(), self.curr_graph_node().clone());
 
         self.frontier.push(GraphAstarFrontierNode {
-            f_score: tentative_g + h_heuristic,
+            f_score: tentative_g.clone() + h_heuristic,
             g_score: tentative_g,
             graph_node: new_graph_node,
         });
@@ -125,7 +124,7 @@ impl<N: Clone + Ord, S: Add<S, Output = S> + Copy + Default + Ord> GraphAstar<N,
     fn pop(&mut self) -> ControlFlow<Option<&mut Self>, N> {
         // Loop to skip all nodes with better f but still worse g.
         while let Some(node) = self.frontier.pop() {
-            let best_g = *self.g_scores.get(&node.graph_node).unwrap();
+            let best_g = self.g_scores.get(&node.graph_node).cloned().unwrap();
 
             if node.g_score > best_g {
                 continue;
