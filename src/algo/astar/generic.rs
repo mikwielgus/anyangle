@@ -12,7 +12,7 @@ use alloc::{
     vec::Vec,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct GraphAstarFrontierNode<N, S> {
     pub f_score: S,
     pub g_score: S,
@@ -46,6 +46,7 @@ impl<N: Ord, S: Ord> Ord for GraphAstarFrontierNode<N, S> {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct GraphAstar<N, S> {
     frontier: BinaryHeap<GraphAstarFrontierNode<N, S>>,
     g_scores: BTreeMap<N, S>,

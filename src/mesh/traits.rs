@@ -8,6 +8,9 @@ pub trait Faced {
     type FaceId;
 }
 
+// TODO: these traits should actually be able to run fine in 3D as well, so they
+// should be parametrized over the vector, not the scalar.
+
 pub trait FaceContour<K>: Faced {
     fn face_contour(&self, face: &Self::FaceId) -> impl Iterator<Item = Vector2<K>> + '_;
 }
