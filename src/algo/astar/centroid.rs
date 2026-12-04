@@ -76,6 +76,10 @@ where
         new_nodes
     }
 
+    pub fn reconstruct_path(&self) -> Vec<FaceId> {
+        self.astar.reconstruct_path()
+    }
+
     pub fn reconstruct_path_to(&self, end: &FaceId) -> Vec<FaceId> {
         self.astar.reconstruct_path_to(end)
     }
