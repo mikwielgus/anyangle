@@ -80,6 +80,9 @@ where
 
         for adjacent in mesh.face_adjacents(&curr) {
             let adjacent_centroid = mesh.face_centroid(&adjacent);
+
+            // Note that `Vector2::mag()` actually calls `isqrt`, not `sqrt`,
+            // for integer types.
             let edge_cost = (adjacent_centroid.clone() - curr_centroid.clone()).mag();
             let heuristic = (self.goal.clone() - adjacent_centroid.clone()).mag();
 

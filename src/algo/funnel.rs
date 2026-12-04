@@ -10,6 +10,8 @@ use core::ops::ControlFlow;
 use numlike::alg::PoringKit;
 use numlike::types::Vector2;
 
+use crate::mesh::traits::FacesSharedVerticesConstN;
+
 pub struct PortalFunnel<K> {
     pub portals: Vec<[Vector2<K>; 2]>,
     pub apex: Vector2<K>,
@@ -35,6 +37,31 @@ impl<K: PoringKit> PortalFunnel<K> {
             left_index: 0,
             right_index: 0,
         }
+    }
+
+    // XXX: This constructor might not be the best fit here, it may fit better
+    // in a different module.
+    pub fn new_from_mesh_triangles<M, FaceId>(
+        mesh: &M,
+        from: Vector2<K>,
+        corridor: &[FaceId],
+    ) -> PortalFunnel<K>
+    where
+        M: FacesSharedVerticesConstN<K, 2, FaceId = FaceId>,
+    {
+        let mut portals = Vec::with_capacity(corridor.len() - 1);
+
+        for window in corridor.windows(2) {
+            let (face_from, face_to) = (&window[0], &window[1]);
+            let mut portal = mesh.faces_shared_vertices(face_from, face_to).unwrap();
+            // XXX: perhaps the algorithm can be rewritten to avoid this swap
+            // here?
+            portal.swap(0, 1);
+
+            portals.push(portal);
+        }
+
+        PortalFunnel::new([from.x(), from.y()], portals)
     }
 
     pub fn step(&mut self) -> ControlFlow<(), Option<Vector2<K>>> {
