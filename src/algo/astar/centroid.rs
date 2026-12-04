@@ -58,6 +58,19 @@ where
         }
     }
 
+    pub fn run<M>(&mut self, mesh: &M) -> Option<&mut Self>
+    where
+        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+    {
+        loop {
+            match self.step(mesh) {
+                ControlFlow::Continue(..) => {}
+                ControlFlow::Break(Some(..)) => return Some(self),
+                ControlFlow::Break(None) => return None,
+            }
+        }
+    }
+
     fn adjacents<M>(&self, mesh: &M, curr: &FaceId) -> Vec<(D, D, FaceId)>
     where
         M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
