@@ -139,6 +139,10 @@ impl<N: Clone + Ord, S: AddTomagmaKit> GraphAstar<N, S> {
         ControlFlow::Break(None)
     }
 
+    pub fn reconstruct_path(&self) -> Vec<N> {
+        self.reconstruct_path_to(self.goal())
+    }
+
     pub fn reconstruct_path_to(&self, end: &N) -> Vec<N> {
         let mut path = vec![end.clone()];
         let mut current = end;
