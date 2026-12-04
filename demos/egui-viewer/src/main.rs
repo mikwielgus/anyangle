@@ -3,18 +3,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use anyangle::{
-    LayerId,
-    flat::{
-        FrozenTesselation, LayerIds, Tesselation, Topo2DComplex,
-        astar::{Endpoint, FunnelEntry, Output, astar},
-    },
-    math::diagonal_taxicab::Norm as DiagonalTaxicabNorm,
+    algo::astar::CentroidAstar,
+    mesh::triangle::{DelaunayMesh, DelaunayTriangleId, MultilayerDelaunayMesh},
     mlfa::{Contours, Navmesher, PolygonWithData},
 };
 use core::ops::ControlFlow;
 use eframe::egui::{self, Color32, Pos2, Sense, Stroke, Ui, Vec2};
-use rstared::RTreeObject;
-use std::{collections::BTreeSet, f32::consts::TAU};
+use std::f32::consts::TAU;
 
 const NUM_LAYERS: usize = 4;
 
@@ -52,6 +47,55 @@ fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (f32, f32, f32) {
 
 fn with_alpha(color: Color32, alpha: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha)
+}
+
+fn is_point_in_triangle(p: [i32; 2], triangle: &[[i32; 2]; 3]) -> bool {
+    let mut has_pos = false;
+    let mut has_neg = false;
+
+    for index in 0..3 {
+        let a = triangle[index];
+        let b = triangle[(index + 1) % 3];
+        let cross = cross_i64(a, b, p);
+
+        if cross > 0 {
+            has_pos = true;
+        }
+
+        if cross < 0 {
+            has_neg = true;
+        }
+    }
+
+    !(has_pos && has_neg)
+}
+
+fn locate_triangle(
+    mesh: &MultilayerDelaunayMesh<i32>,
+    point: [i32; 2],
+    layer_visible: &[bool],
+) -> Option<(usize, DelaunayTriangleId)> {
+    let mut found = None;
+
+    for (layer_index, layer) in mesh.layers().iter().enumerate() {
+        if !layer_visible[layer_index] {
+            continue;
+        }
+
+        for (triangle_index, triangle) in layer.vertices().iter().enumerate() {
+            let triangle = [
+                [triangle[0].x(), triangle[0].y()],
+                [triangle[1].x(), triangle[1].y()],
+                [triangle[2].x(), triangle[2].y()],
+            ];
+
+            if is_point_in_triangle(point, &triangle) {
+                found = Some((layer_index, DelaunayTriangleId::new(triangle_index)));
+            }
+        }
+    }
+
+    found
 }
 
 fn cross_i64(o: [i32; 2], a: [i32; 2], b: [i32; 2]) -> i64 {
@@ -162,7 +206,6 @@ fn random_convex_polygon(
 }
 
 struct ViewerApp {
-    boundary: Vec<[i32; 2]>,
     holes: Vec<(usize, Vec<[i32; 2]>)>,
     navmesher: Navmesher<i32, ()>,
     layer_visible: Vec<bool>,
@@ -174,10 +217,7 @@ struct ViewerApp {
     rng: XorShift64,
     origin: Option<[i32; 2]>,
     destination: Option<[i32; 2]>,
-    path: Option<Vec<[i32; 2]>>,
-    path_status: String,
-    frozen_navmesh: Option<FrozenTesselation<i32, LayerIds>>,
-    is_tesselation_visible: bool,
+    triangle_path: Option<(usize, Vec<DelaunayTriangleId>)>,
 }
 
 impl ViewerApp {
@@ -197,7 +237,6 @@ impl ViewerApp {
         let n_inter = n_layers.saturating_sub(1);
 
         Self {
-            boundary,
             holes: Vec::new(),
             navmesher,
             layer_visible: vec![true; n_layers],
@@ -209,209 +248,53 @@ impl ViewerApp {
             rng: XorShift64(0xC0FFEE_u64),
             origin: None,
             destination: None,
-            path: None,
-            path_status: String::new(),
-            frozen_navmesh: None,
-            is_tesselation_visible: true,
+            triangle_path: None,
         }
     }
 
-    fn all_layers() -> LayerIds {
-        let mut layers = LayerIds::default();
-
-        for i in 0..NUM_LAYERS {
-            layers.insert(LayerId::from(i));
-        }
-
-        layers
+    fn clear_triangle_path(&mut self) {
+        self.triangle_path = None;
     }
 
-    fn clear_path(&mut self) {
-        self.path = None;
-        self.path_status.clear();
-        self.frozen_navmesh = None;
-    }
-
-    fn find_path(&mut self) {
-        let Some(origin) = self.origin else {
-            self.path = None;
-            self.path_status = "set an origin first".into();
-            return;
-        };
-        let Some(destination) = self.destination else {
-            self.path = None;
-            self.path_status = "set a destination first".into();
+    fn find_triangle_path(&mut self) {
+        let (Some(origin), Some(destination)) = (self.origin, self.destination) else {
             return;
         };
 
-        let mut tess = Tesselation::<i32, LayerIds>::default();
-
-        tess.allocate_shapes(vec![vec![
-            self.boundary.iter().copied().map(Into::into).collect(),
-        ]]);
-
-        for (layer, exterior) in &self.holes {
-            let contour: Vec<_> = exterior.iter().copied().map(Into::into).collect();
-
-            tess.allocate_shapes(vec![vec![contour.clone()]]);
-
-            let layer_id = LayerId::from(*layer);
-            let _ = tess.update_data(&contour, |_, layers| {
-                layers.insert(layer_id);
-                ControlFlow::<()>::Continue(())
-            });
-        }
-
-        let all_layers = Self::all_layers();
-        let root_envelope = tess.envelope();
-        let invert_contour = [
-            root_envelope.lower(),
-            [root_envelope.lower()[0], root_envelope.upper()[1]],
-            root_envelope.upper(),
-            [root_envelope.upper()[0], root_envelope.lower()[1]],
-        ]
-        .map(Into::into);
-
-        tess.optimize_envelope(root_envelope);
-
-        let _ = tess.update_data(&invert_contour, |_, layers| {
-            *layers = &*layers ^ &all_layers;
-            ControlFlow::<()>::Continue(())
-        });
-
-        tess.rebalance();
-
-        self.frozen_navmesh = Some(tess.freeze());
-        let frozen = self.frozen_navmesh.as_ref().unwrap();
-        let snap = |need: [i32; 2]| -> Option<u32> {
-            frozen
-                .vertices()
-                .iter()
-                .enumerate()
-                .min_by_key(|(_, vertex)| {
-                    let dx = (vertex[0] - need[0]) as i64;
-                    let dy = (vertex[1] - need[1]) as i64;
-
-                    dx * dx + dy * dy
-                })
-                .map(|(index, _)| index as u32)
-        };
-
-        let Some(start_id) = snap(origin) else {
-            self.path = None;
-            self.path_status = "flat navmesh has no vertices".into();
-            return;
-        };
-        let Some(end_id) = snap(destination) else {
-            self.path = None;
-            self.path_status = "flat navmesh has no vertices".into();
-            return;
-        };
-
-        let start = Endpoint {
-            fixed: BTreeSet::from([start_id]),
-            layers: all_layers.clone(),
-        };
-        let end = Endpoint {
-            fixed: BTreeSet::from([end_id]),
-            layers: all_layers,
-        };
-        let norm = |pt: &[i32; 2]| {
-            DiagonalTaxicabNorm::new(*pt).expect("diagonal taxicab values should be in range")
-        };
-        let mut search = astar(
-            frozen,
-            norm,
-            start,
-            end,
-            0,
-            DiagonalTaxicabNorm {
-                along_axis: 10,
-                diagonal: 0,
-            },
-        );
-
-        for step in &mut search {
-            if let Output::Result(entries) = step {
-                let mut points = Vec::new();
-
-                for entry in entries {
-                    if let FunnelEntry::Point(node) = entry {
-                        points.push(frozen.vertex_position(node.fixed));
-                    }
-                }
-
-                if points.is_empty() {
-                    self.path = None;
-                    self.path_status = "astar returned an empty path".into();
-                } else {
-                    self.path = Some(points);
-                    self.path_status = "path found".into();
-                }
-
-                return;
-            }
-        }
-
-        self.path = None;
-        self.path_status = "no path found".into();
-    }
-
-    fn collect_vertices(&self) -> Vec<[i32; 2]> {
-        let mut vertices = Vec::new();
         let mesh = &self.navmesher.navmeshes()[self.active_parallel_row];
+        let Some((origin_layer, start)) = locate_triangle(mesh, origin, &self.layer_visible) else {
+            self.triangle_path = None;
+            return;
+        };
+        let Some((destination_layer, goal)) =
+            locate_triangle(mesh, destination, &self.layer_visible)
+        else {
+            self.triangle_path = None;
+            return;
+        };
 
-        for (layer_i, layer) in mesh.layers().iter().enumerate() {
-            if !self.layer_visible[layer_i] {
-                continue;
-            }
+        if origin_layer != destination_layer {
+            return;
+        };
 
-            for tri in layer.vertices() {
-                for vertex in tri {
-                    vertices.push([vertex.x(), vertex.y()]);
+        let layer_mesh: &DelaunayMesh<i32> = &mesh.layers()[origin_layer];
+        let mut search = CentroidAstar::new(layer_mesh, start, goal);
+
+        loop {
+            match search.step(layer_mesh) {
+                ControlFlow::Continue(_) => {}
+                ControlFlow::Break(Some(_)) => break,
+                ControlFlow::Break(None) => {
+                    self.triangle_path = None;
+                    return;
                 }
             }
         }
 
-        for (layer_i, lamina) in self.navmesher.laminate().laminas().iter().enumerate() {
-            if !self.layer_visible[layer_i] {
-                continue;
-            }
+        let goal_face = search.astar().goal().clone();
+        let faces = search.reconstruct_path_to(&goal_face);
 
-            let polygon_set = lamina.row(self.active_parallel_row).row(0).minuend();
-
-            for polygon in polygon_set.polygons().values() {
-                vertices.extend_from_slice(polygon.exterior());
-
-                for interior in polygon.interiors() {
-                    vertices.extend_from_slice(interior);
-                }
-            }
-        }
-
-        vertices.sort_unstable();
-        vertices.dedup();
-        vertices
-    }
-
-    fn nearest_vertex(&self, screen: Pos2, max_screen_dist: f32) -> Option<[i32; 2]> {
-        let max_dist_sq = max_screen_dist * max_screen_dist;
-        let mut best: Option<([i32; 2], f32)> = None;
-
-        for &vertex in &self.collect_vertices() {
-            let p = self.world_to_screen(vertex);
-            let dist_sq = (p.x - screen.x).powi(2) + (p.y - screen.y).powi(2);
-
-            if dist_sq <= max_dist_sq
-                && best
-                    .as_ref()
-                    .is_none_or(|(_, best_dist_sq)| dist_sq < *best_dist_sq)
-            {
-                best = Some((vertex, dist_sq));
-            }
-        }
-
-        best.map(|(vertex, _)| vertex)
+        self.triangle_path = Some((origin_layer, faces));
     }
 
     fn world_to_screen(&self, p: [i32; 2]) -> Pos2 {
@@ -481,28 +364,30 @@ impl ViewerApp {
                 with_alpha(fill, 140),
             );
 
-            for verts in layer.vertices() {
+            for (triangle_index, verts) in layer.vertices().iter().enumerate() {
+                let is_on_path = self.triangle_path.as_ref().is_some_and(
+                    |(path_layer, path)| {
+                        *path_layer == layer_i
+                            && path
+                                .iter()
+                                .any(|face| face.index() == triangle_index)
+                    },
+                );
                 let tri = [
                     self.world_to_screen([verts[0].x(), verts[0].y()]),
                     self.world_to_screen([verts[1].x(), verts[1].y()]),
                     self.world_to_screen([verts[2].x(), verts[2].y()]),
                 ];
+                let (fill_a, stroke) = if is_on_path {
+                    (
+                        with_alpha(Color32::from_rgb(255, 220, 60), 90),
+                        Stroke::new(2.5, Color32::from_rgb(255, 220, 60)),
+                    )
+                } else {
+                    (fill_a, stroke)
+                };
 
                 painter.add(egui::Shape::convex_polygon(tri.to_vec(), fill_a, stroke));
-            }
-        }
-
-        if self.is_tesselation_visible
-            && let Some(frozen) = &self.frozen_navmesh
-        {
-            let stroke = Stroke::new(1.25, Color32::from_gray(160));
-
-            for (_face, face_vertices) in frozen.faces_coordinates() {
-                let screen: Vec<Pos2> = face_vertices.map(|p| self.world_to_screen(*p)).collect();
-
-                if screen.len() >= 2 {
-                    painter.add(egui::Shape::closed_line(screen, stroke));
-                }
             }
         }
 
@@ -532,16 +417,9 @@ impl ViewerApp {
             );
         }
 
-        if let Some(path) = &self.path {
-            let screen: Vec<Pos2> = path.iter().map(|&p| self.world_to_screen(p)).collect();
-
-            if screen.len() >= 2 {
-                painter.add(egui::Shape::line(
-                    screen,
-                    Stroke::new(3.0, Color32::from_rgb(255, 220, 60)),
-                ));
-            }
-        } else if let (Some(origin), Some(destination)) = (self.origin, self.destination) {
+        if self.triangle_path.is_none()
+            && let (Some(origin), Some(destination)) = (self.origin, self.destination)
+        {
             painter.line_segment(
                 [
                     self.world_to_screen(origin),
@@ -598,8 +476,8 @@ impl ViewerApp {
         }
 
         ui.separator();
-        ui.label("Left-click: origin vertex");
-        ui.label("Right-click: destination vertex");
+        ui.label("Left-click: origin");
+        ui.label("Right-click: destination");
         ui.label("Middle-click: insert hole on all visible layers");
         ui.label("Middle-drag: pan");
         ui.label("Scroll: zoom");
@@ -622,19 +500,17 @@ impl ViewerApp {
         let can_find = self.origin.is_some() && self.destination.is_some();
 
         if ui
-            .add_enabled(can_find, egui::Button::new("Find path"))
+            .add_enabled(can_find, egui::Button::new("Find triangle path"))
             .clicked()
         {
-            self.find_path();
+            self.find_triangle_path();
         }
 
-        ui.add_enabled(
-            self.frozen_navmesh.is_some(),
-            egui::Checkbox::new(&mut self.is_tesselation_visible, "Show tesselation"),
-        );
-
-        if !self.path_status.is_empty() {
-            ui.label(&self.path_status);
+        if let Some((layer, path)) = &self.triangle_path {
+            ui.label(format!(
+                "triangle path: {} triangles on layer {layer}",
+                path.len()
+            ));
         }
     }
 }
@@ -695,24 +571,22 @@ impl eframe::App for ViewerApp {
                     self.navmesher.insert_polygon(layer.into(), poly.clone());
                 }
 
-                self.clear_path();
+                self.clear_triangle_path();
             }
 
             if response.clicked_by(egui::PointerButton::Primary)
                 && let Some(pos) = response.interact_pointer_pos()
-                && let Some(vertex) = self.nearest_vertex(pos, 14.0)
             {
-                self.origin = Some(vertex);
-                self.clear_path();
+                self.origin = Some(self.screen_to_world(pos));
+                self.clear_triangle_path();
             }
 
             if response.clicked_by(egui::PointerButton::Secondary)
                 && !response.dragged_by(egui::PointerButton::Secondary)
                 && let Some(pos) = response.interact_pointer_pos()
-                && let Some(vertex) = self.nearest_vertex(pos, 14.0)
             {
-                self.destination = Some(vertex);
-                self.clear_path();
+                self.destination = Some(self.screen_to_world(pos));
+                self.clear_triangle_path();
             }
 
             self.paint_scene(&painter);
