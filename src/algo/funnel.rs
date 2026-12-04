@@ -46,10 +46,17 @@ impl<K: PoringKit> PortalFunnel<K> {
         let new_left = portal[0].clone();
         let new_right = portal[1].clone();
 
-        if Vector2::tpdp(self.apex.clone(), self.right.clone(), new_right.clone()) <= K::zero() {
+        // Note that the comparison direction is the opposite of what is in the
+        // version of this algorithm from Mikko Mononen's blog (linked in this
+        // file's header).
+        //
+        // This is because the `triarea2()` function defined there has the
+        // opposite sign to the natural ordering of the ternary perp dot
+        // product.
+        if Vector2::tpdp(self.apex.clone(), self.right.clone(), new_right.clone()) >= K::zero() {
             if self.apex == self.right
                 || Vector2::tpdp(self.apex.clone(), self.left.clone(), new_right.clone())
-                    > K::zero()
+                    < K::zero()
             {
                 self.right = new_right;
                 self.right_index = self.curr_portal_index;
@@ -68,11 +75,11 @@ impl<K: PoringKit> PortalFunnel<K> {
 
                 ControlFlow::Continue(Some(self.apex.clone()))
             }
-        } else if Vector2::tpdp(self.apex.clone(), self.left.clone(), new_left.clone()) >= K::zero()
+        } else if Vector2::tpdp(self.apex.clone(), self.left.clone(), new_left.clone()) <= K::zero()
         {
             if self.apex == self.left
                 || Vector2::tpdp(self.apex.clone(), self.right.clone(), new_left.clone())
-                    < K::zero()
+                    > K::zero()
             {
                 self.left = new_left;
                 self.left_index = self.curr_portal_index;
