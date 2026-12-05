@@ -48,8 +48,19 @@ where
     where
         M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
     {
+        self.step_filtered(mesh, |_, _| true)
+    }
+
+    pub fn step_filtered<M>(
+        &mut self,
+        mesh: &M,
+        filter: impl Fn(&FaceId, &FaceId) -> bool,
+    ) -> ControlFlow<Option<&mut Self>, FaceId>
+    where
+        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+    {
         let curr = self.astar.curr_graph_node().clone();
-        let new_nodes = self.adjacents(mesh, &curr);
+        let new_nodes = self.adjacents_filtered(mesh, &curr, filter);
 
         match self.astar.expand(&new_nodes) {
             ControlFlow::Continue(face_id) => ControlFlow::Continue(face_id),
@@ -62,8 +73,19 @@ where
     where
         M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
     {
+        self.run_filtered(mesh, |_, _| true)
+    }
+
+    pub fn run_filtered<M>(
+        &mut self,
+        mesh: &M,
+        filter: impl Fn(&FaceId, &FaceId) -> bool,
+    ) -> Option<&mut Self>
+    where
+        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+    {
         loop {
-            match self.step(mesh) {
+            match self.step_filtered(mesh, &filter) {
                 ControlFlow::Continue(..) => {}
                 ControlFlow::Break(Some(..)) => return Some(self),
                 ControlFlow::Break(None) => return None,
@@ -74,12 +96,12 @@ where
     pub fn run_while<M>(
         &mut self,
         mesh: &M,
-        mut is_running: impl FnMut() -> bool,
+        mut shall_continue: impl FnMut() -> bool,
     ) -> ControlFlow<Option<&mut Self>>
     where
         M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
     {
-        while is_running() {
+        while shall_continue() {
             match self.step(mesh) {
                 ControlFlow::Continue(..) => {}
                 ControlFlow::Break(None) => return ControlFlow::Break(None),
@@ -104,14 +126,29 @@ where
         self.run_while(mesh, || start_time.elapsed() < timeout)
     }
 
-    fn adjacents<M>(&self, mesh: &M, curr: &FaceId) -> Vec<(D, D, FaceId)>
+    /*fn adjacents<M>(&self, mesh: &M, curr: &FaceId) -> Vec<(D, D, FaceId)>
+    where
+        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+    {
+        self.adjacents_filtered(mesh, curr, |_, _| true)
+    }*/
+
+    fn adjacents_filtered<M>(
+        &self,
+        mesh: &M,
+        curr: &FaceId,
+        filter: impl Fn(&FaceId, &FaceId) -> bool,
+    ) -> Vec<(D, D, FaceId)>
     where
         M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
     {
         let curr_centroid = mesh.face_centroid(curr);
         let mut new_nodes = Vec::new();
 
-        for adjacent in mesh.face_adjacents(&curr) {
+        for adjacent in mesh
+            .face_adjacents(&curr)
+            .filter(|adjacent| filter(curr, adjacent))
+        {
             let adjacent_centroid = mesh.face_centroid(&adjacent);
 
             // Note that `Vector2::mag()` actually calls `isqrt`, not `sqrt`,
