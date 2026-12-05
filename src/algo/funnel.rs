@@ -10,7 +10,7 @@ use core::ops::ControlFlow;
 use numlike::alg::PoringKit;
 use numlike::types::Vector2;
 
-use crate::mesh::traits::FacesSharedVerticesConstN;
+use crate::mesh::traits::{FaceContourArray, FacesSharedVerticesConstN};
 
 pub struct PortalFunnel<K> {
     pub portals: Vec<[Vector2<K>; 2]>,
@@ -24,8 +24,8 @@ pub struct PortalFunnel<K> {
 }
 
 impl<K: PoringKit> PortalFunnel<K> {
-    pub fn new(from: [K; 2], portals: Vec<[Vector2<K>; 2]>) -> Self {
-        let from = Vector2::new(from[0].clone(), from[1].clone());
+    pub fn new(mut portals: Vec<[Vector2<K>; 2]>, from: Vector2<K>, to: Vector2<K>) -> Self {
+        portals.push([to.clone(), to]);
 
         Self {
             portals,
@@ -43,11 +43,13 @@ impl<K: PoringKit> PortalFunnel<K> {
     // in a different module.
     pub fn new_from_mesh_triangles<M, FaceId>(
         mesh: &M,
-        from: Vector2<K>,
         corridor: &[FaceId],
+        from: Vector2<K>,
+        to: Vector2<K>,
     ) -> PortalFunnel<K>
     where
-        M: FacesSharedVerticesConstN<K, 2, FaceId = FaceId>,
+        M: FaceContourArray<K, 3, FaceId = FaceId>
+            + FacesSharedVerticesConstN<K, 2, FaceId = FaceId>,
     {
         let mut portals = Vec::with_capacity(corridor.len() - 1);
 
@@ -61,7 +63,7 @@ impl<K: PoringKit> PortalFunnel<K> {
             portals.push(portal);
         }
 
-        PortalFunnel::new([from.x(), from.y()], portals)
+        PortalFunnel::new(portals, from, to)
     }
 
     pub fn step(&mut self) -> ControlFlow<(), Option<Vector2<K>>> {
@@ -132,7 +134,10 @@ impl<K: PoringKit> PortalFunnel<K> {
     pub fn run_to(&mut self, to: Vector2<K>) -> Vec<Vector2<K>> {
         while self.step().is_continue() {}
 
+        //if self.path.last() != Some(&to) {
         self.path.push(to);
+        //}
+
         core::mem::take(&mut self.path)
     }
 }
