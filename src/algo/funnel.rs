@@ -87,8 +87,6 @@ impl<K: PoringKit> PortalFunnel<K> {
             {
                 self.right = new_right;
                 self.right_index = self.curr_portal_index;
-
-                ControlFlow::Continue(None)
             } else {
                 self.path.push(self.left.clone());
 
@@ -100,18 +98,17 @@ impl<K: PoringKit> PortalFunnel<K> {
 
                 self.curr_portal_index = new_apex_index + 1;
 
-                ControlFlow::Continue(Some(self.apex.clone()))
+                return ControlFlow::Continue(Some(self.apex.clone()));
             }
-        } else if Vector2::tpdp(self.apex.clone(), self.left.clone(), new_left.clone()) <= K::zero()
-        {
+        }
+
+        if Vector2::tpdp(self.apex.clone(), self.left.clone(), new_left.clone()) <= K::zero() {
             if self.apex == self.left
                 || Vector2::tpdp(self.apex.clone(), self.right.clone(), new_left.clone())
                     > K::zero()
             {
                 self.left = new_left;
                 self.left_index = self.curr_portal_index;
-
-                ControlFlow::Continue(None)
             } else {
                 self.path.push(self.right.clone());
 
@@ -123,13 +120,13 @@ impl<K: PoringKit> PortalFunnel<K> {
 
                 self.curr_portal_index = new_apex_index + 1;
 
-                ControlFlow::Continue(Some(self.apex.clone()))
+                return ControlFlow::Continue(Some(self.apex.clone()));
             }
-        } else {
-            self.curr_portal_index += 1;
-
-            ControlFlow::Continue(None)
         }
+
+        self.curr_portal_index += 1;
+
+        ControlFlow::Continue(None)
     }
 
     pub fn run_to(&mut self, to: Vector2<K>) -> Vec<Vector2<K>> {
