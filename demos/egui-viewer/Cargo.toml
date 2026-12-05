@@ -9,7 +9,7 @@ edition = "2024"
 
 [dependencies]
 anyangle = { path = "../.." }
-eframe = { version = "0.37", default-features = true }
+eframe = { version = "0.38", default-features = true }
 numlike = { version = "0.10", default-features = false, features = ["libm"] }
 egui = "0.37"
 rstared = { workspace = true }
