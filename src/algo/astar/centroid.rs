@@ -71,6 +71,39 @@ where
         }
     }
 
+    pub fn run_while<M>(
+        &mut self,
+        mesh: &M,
+        mut is_running: impl FnMut() -> bool,
+    ) -> ControlFlow<Option<&mut Self>>
+    where
+        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+    {
+        while is_running() {
+            match self.step(mesh) {
+                ControlFlow::Continue(..) => {}
+                ControlFlow::Break(None) => return ControlFlow::Break(None),
+                ControlFlow::Break(Some(..)) => return ControlFlow::Break(Some(self)),
+            }
+        }
+
+        ControlFlow::Continue(())
+    }
+
+    #[cfg(feature = "std")]
+    pub fn run_for<M>(
+        &mut self,
+        mesh: &M,
+        timeout: std::time::Duration,
+    ) -> ControlFlow<Option<&mut Self>>
+    where
+        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+    {
+        let start_time = std::time::Instant::now();
+
+        self.run_while(mesh, || start_time.elapsed() < timeout)
+    }
+
     fn adjacents<M>(&self, mesh: &M, curr: &FaceId) -> Vec<(D, D, FaceId)>
     where
         M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
