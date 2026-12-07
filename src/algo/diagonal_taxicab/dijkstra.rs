@@ -10,7 +10,6 @@ use core::ops::Add;
 use i_triangle::i_overlay::core::{
     integer::OverlayInt, overlay::ShapeType, relate::PredicateOverlay,
 };
-use i_triangle::i_overlay::i_shape::int::{IntPoint, path::ContourExtension};
 
 use numlike::alg::ToringKit;
 use numlike::fns::{Abs, Pow};
@@ -18,20 +17,7 @@ use numlike::fns::{Abs, Pow};
 use crate::algo::best_paths::{BestPaths, Entry};
 use crate::math::diagonal_taxicab::*;
 
-/// Check if a point is contained in the intersection of the listed simple polygons.
-/// Assumes (but doesn't require) the polygons are distinct for efficiency reasons.
-fn check_contained_in_all<Scalar>(
-    point: &[Scalar; 2],
-    intersection: &[Vec<IntPoint<Scalar>>],
-) -> bool
-where
-    Scalar: OverlayInt,
-{
-    let point: IntPoint<Scalar> = (*point).into();
-    intersection
-        .iter()
-        .all(|polygon| polygon.contains_point(point))
-}
+use super::check_contained_in_all;
 
 pub fn penalty_dist_line_segment<Scalar, Amp>(
     line: &[[Scalar; 2]; 2],
