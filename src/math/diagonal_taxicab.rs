@@ -6,16 +6,58 @@
 use approx::AbsDiffEq;
 use core::{
     cmp::Ordering,
-    ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign},
+    ops::{Add, AddAssign, Index, IndexMut, Mul, Neg, Not, Sub, SubAssign},
 };
 use numlike::elem::{AssocConstZero, FnOne, FnZero, IsZero};
 use numlike::fns::Abs;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CurrentMode {
+    AlongAxis,
+    Diagonal,
+}
+
+impl Not for CurrentMode {
+    type Output = Self;
+    fn not(self) -> Self {
+        match self {
+            Self::AlongAxis => Self::Diagonal,
+            Self::Diagonal => Self::AlongAxis,
+        }
+    }
+}
+
+macro_rules! impl_index_by_curmode {
+    ($ty:ident, $scalar:ident, $outty:tt) => {
+        impl<$scalar> Index<CurrentMode> for $ty<$scalar> {
+            type Output = $outty;
+
+            fn index(&self, index: CurrentMode) -> &Self::Output {
+                match index {
+                    CurrentMode::AlongAxis => &self.along_axis,
+                    CurrentMode::Diagonal => &self.diagonal,
+                }
+            }
+        }
+
+        impl<$scalar> IndexMut<CurrentMode> for $ty<$scalar> {
+            fn index_mut(&mut self, index: CurrentMode) -> &mut Self::Output {
+                match index {
+                    CurrentMode::AlongAxis => &mut self.along_axis,
+                    CurrentMode::Diagonal => &mut self.diagonal,
+                }
+            }
+        }
+    };
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Norm<Scalar> {
     pub along_axis: Scalar,
     pub diagonal: Scalar,
 }
+
+impl_index_by_curmode!(Norm, Scalar, Scalar);
 
 impl<Scalar> Norm<Scalar>
 where
@@ -45,10 +87,12 @@ pub struct PolygonData<Scalar> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct DtDirections<Scalar> {
+pub struct Directions<Scalar> {
     pub along_axis: [Scalar; 2],
     pub diagonal: [Scalar; 2],
 }
+
+impl_index_by_curmode!(Directions, Scalar, [Scalar; 2]);
 
 impl<Scalar> PolygonData<Scalar>
 where
@@ -120,11 +164,11 @@ where
         ret
     }
 
-    pub fn directions(&self) -> DtDirections<Scalar>
+    pub fn directions(&self) -> Directions<Scalar>
     where
         Scalar: FnOne,
     {
-        let mut ret = DtDirections {
+        let mut ret = Directions {
             along_axis: [Scalar::zero(), Scalar::one()],
             diagonal: [Scalar::one(), Scalar::one()],
         };
