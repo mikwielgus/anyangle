@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Diagonal taxicab rendering by minimal flipping
 
-use alloc::vec::Vec;
+use alloc::{vec, vec::Vec};
 
 use i_triangle::i_overlay::core::{
     integer::OverlayInt, overlay::ShapeType, relate::PredicateOverlay,
@@ -31,7 +31,7 @@ pub fn render_by_minflip<Scalar>(
     init_mode: CurrentMode,
 ) -> Option<Vec<[Scalar; 2]>>
 where
-    Scalar: Abs<Output = Scalar> + ToringKit + OverlayInt + TryInto<usize>,
+    Scalar: Abs<Output = Scalar> + ToringKit + OverlayInt,
 {
     let mut mode = init_mode;
 
@@ -65,16 +65,11 @@ where
     let intersections = intersections;
     let dgtc_directions = dgtc_polygon_data.directions();
 
-    let mut points: Vec<[Scalar; 2]> = Vec::with_capacity(
-        TryInto::<usize>::try_into(norm.along_axis).ok()?
-            + TryInto::<usize>::try_into(norm.diagonal).ok()?,
-    );
+    let mut points: Vec<[Scalar; 2]> = vec![*start_point];
     let mut last_point = *start_point;
     let mut norm = *norm;
 
     while !norm.is_zero() {
-        points.push(last_point);
-
         let try_mode = |mode: CurrentMode| {
             let mut new_point = last_point;
             new_point[0] += dgtc_directions[mode][0];
@@ -95,6 +90,10 @@ where
 
         // 2nd try: `!mode`
         mode = !mode;
+        //   add the point only if we change the direction
+        if points.len() != 1 || *points.last().unwrap() != last_point {
+            points.push(last_point);
+        }
         if let Some((new_norm, new_point)) = try_mode(mode) {
             norm = new_norm;
             last_point = new_point;
@@ -127,29 +126,7 @@ mod tests {
                 &[[0, 0], [half, full]],
                 CurrentMode::AlongAxis,
             ),
-            Some(vec![
-                [0, 0],
-                [0, 1],
-                [0, 2],
-                [0, 3],
-                [0, 4],
-                [0, 5],
-                [0, 6],
-                [0, 7],
-                [0, 8],
-                [0, 9],
-                [0, 10],
-                [1, 11],
-                [2, 12],
-                [3, 13],
-                [4, 14],
-                [5, 15],
-                [6, 16],
-                [7, 17],
-                [8, 18],
-                [9, 19],
-                [10, 20]
-            ]),
+            Some(vec![[0, 0], [0, 10], [10, 20]]),
         );
         assert_eq!(
             render_by_minflip::<i64>(
@@ -162,29 +139,7 @@ mod tests {
                 &[[0, 0], [half, full]],
                 CurrentMode::Diagonal,
             ),
-            Some(vec![
-                [0, 0],
-                [1, 1],
-                [2, 2],
-                [3, 3],
-                [4, 4],
-                [5, 5],
-                [6, 6],
-                [7, 7],
-                [8, 8],
-                [9, 9],
-                [10, 10],
-                [10, 11],
-                [10, 12],
-                [10, 13],
-                [10, 14],
-                [10, 15],
-                [10, 16],
-                [10, 17],
-                [10, 18],
-                [10, 19],
-                [10, 20]
-            ]),
+            Some(vec![[0, 0], [10, 10], [10, 20]]),
         );
     }
 }
