@@ -12,20 +12,23 @@ use i_triangle::i_overlay::{
 mod dijkstra;
 pub use dijkstra::*;
 
+mod minflip;
+pub use minflip::*;
+
 mod subdivide;
 pub use subdivide::*;
 
 /// Check if a point is contained in the intersection of the listed simple polygons.
 /// Assumes (but doesn't require) the polygons are distinct for efficiency reasons.
-fn check_contained_in_all<Scalar>(
-    point: &[Scalar; 2],
-    intersection: &[Vec<IntPoint<Scalar>>],
+fn check_contained_in_all<'a, Scalar>(
+    point: [Scalar; 2],
+    intersection: impl IntoIterator<Item = &'a Vec<IntPoint<Scalar>>>,
 ) -> bool
 where
-    Scalar: OverlayInt,
+    Scalar: OverlayInt + 'a,
 {
-    let point: IntPoint<Scalar> = (*point).into();
+    let point: IntPoint<Scalar> = point.into();
     intersection
-        .iter()
+        .into_iter()
         .all(|polygon| polygon.contains_point(point))
 }

@@ -32,6 +32,7 @@ macro_rules! impl_index_by_curmode {
         impl<$scalar> Index<CurrentMode> for $ty<$scalar> {
             type Output = $outty;
 
+            #[inline]
             fn index(&self, index: CurrentMode) -> &Self::Output {
                 match index {
                     CurrentMode::AlongAxis => &self.along_axis,
@@ -41,6 +42,7 @@ macro_rules! impl_index_by_curmode {
         }
 
         impl<$scalar> IndexMut<CurrentMode> for $ty<$scalar> {
+            #[inline]
             fn index_mut(&mut self, index: CurrentMode) -> &mut Self::Output {
                 match index {
                     CurrentMode::AlongAxis => &mut self.along_axis,
@@ -76,6 +78,16 @@ where
             diagonal: min_value,
         })
     }
+
+    #[inline]
+    pub fn unit_towards(mode: CurrentMode) -> Self
+    where
+        Scalar: Default + FnOne,
+    {
+        let mut this = Self::default();
+        this[mode] = Scalar::one();
+        this
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -86,7 +98,7 @@ pub struct PolygonData<Scalar> {
     norm: Norm<Scalar>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Directions<Scalar> {
     pub along_axis: [Scalar; 2],
     pub diagonal: [Scalar; 2],

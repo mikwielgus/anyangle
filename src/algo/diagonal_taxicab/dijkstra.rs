@@ -71,7 +71,7 @@ where
     });
 
     // TODO: use smallvec?
-    let mut intersections = Vec::new();
+    let mut intersections = None;
     let poly_area: Vec<_> = poly_area.iter().map(|i| (*i).into()).collect();
 
     match (
@@ -79,7 +79,7 @@ where
         dgtc_polygon_data.norm().diagonal.is_zero(),
     ) {
         (true, true) => return Some(vec![*start_point]),
-        (true, false) | (false, true) => intersections.push(poly_area),
+        (true, false) | (false, true) => intersections = Some(poly_area),
         (false, false) => {
             let dgtc_polygon: Vec<_> = dgtc_polygon_data
                 .polygon()
@@ -96,14 +96,13 @@ where
 
             // check if subject is completely within clip
             if !overlay.within() {
-                intersections.push(poly_area);
+                intersections = Some(poly_area);
             }
             // handled separately via norm
             //intersections.push(dgtc_polygon);
         }
     }
-    let intersections = intersections.into_boxed_slice();
-
+    let intersections = intersections;
     let dgtc_directions = dgtc_polygon_data.directions();
 
     // this is Dijkstra's algorithm
@@ -130,7 +129,7 @@ where
                 last_point[1] + next_offset[1],
             ];
 
-            if !check_contained_in_all(&cur_point, &intersections) {
+            if !check_contained_in_all(cur_point, &intersections) {
                 continue;
             }
 
