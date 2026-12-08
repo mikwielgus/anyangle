@@ -10,6 +10,8 @@ use core::ops::ControlFlow;
 use numlike::alg::PoringKit;
 use numlike::types::Vector2;
 
+use crate::mesh::traits::{FaceContourArray, FacesSharedVerticesConstN};
+
 pub struct PortalFunnel<K> {
     pub portals: Vec<[Vector2<K>; 2]>,
     pub apex: Vector2<K>,
@@ -22,8 +24,8 @@ pub struct PortalFunnel<K> {
 }
 
 impl<K: PoringKit> PortalFunnel<K> {
-    pub fn new(from: [K; 2], portals: Vec<[Vector2<K>; 2]>) -> Self {
-        let from = Vector2::new(from[0].clone(), from[1].clone());
+    pub fn new(mut portals: Vec<[Vector2<K>; 2]>, from: Vector2<K>, to: Vector2<K>) -> Self {
+        portals.push([to.clone(), to]);
 
         Self {
             portals,
@@ -35,6 +37,33 @@ impl<K: PoringKit> PortalFunnel<K> {
             left_index: 0,
             right_index: 0,
         }
+    }
+
+    // XXX: This constructor might not be the best fit here, it may fit better
+    // in a different module.
+    pub fn new_from_mesh_triangles<M, FaceId>(
+        mesh: &M,
+        corridor: &[FaceId],
+        from: Vector2<K>,
+        to: Vector2<K>,
+    ) -> PortalFunnel<K>
+    where
+        M: FaceContourArray<K, 3, FaceId = FaceId>
+            + FacesSharedVerticesConstN<K, 2, FaceId = FaceId>,
+    {
+        let mut portals = Vec::with_capacity(corridor.len() - 1);
+
+        for window in corridor.windows(2) {
+            let (face_from, face_to) = (&window[0], &window[1]);
+            let mut portal = mesh.faces_shared_vertices(face_from, face_to).unwrap();
+            // XXX: perhaps the algorithm can be rewritten to avoid this swap
+            // here?
+            portal.swap(0, 1);
+
+            portals.push(portal);
+        }
+
+        PortalFunnel::new(portals, from, to)
     }
 
     pub fn step(&mut self) -> ControlFlow<(), Option<Vector2<K>>> {
@@ -56,12 +85,10 @@ impl<K: PoringKit> PortalFunnel<K> {
         if Vector2::tpdp(self.apex.clone(), self.right.clone(), new_right.clone()) >= K::zero() {
             if self.apex == self.right
                 || Vector2::tpdp(self.apex.clone(), self.left.clone(), new_right.clone())
-                    > K::zero()
+                    < K::zero()
             {
                 self.right = new_right;
                 self.right_index = self.curr_portal_index;
-
-                ControlFlow::Continue(None)
             } else {
                 self.path.push(self.left.clone());
 
@@ -73,18 +100,19 @@ impl<K: PoringKit> PortalFunnel<K> {
 
                 self.curr_portal_index = new_apex_index + 1;
 
-                ControlFlow::Continue(Some(self.apex.clone()))
+                return ControlFlow::Continue(Some(self.apex.clone()));
             }
         } else if Vector2::tpdp(self.apex.clone(), self.left.clone(), new_left.clone()) <= K::zero()
         {
+        }
+
+        if Vector2::tpdp(self.apex.clone(), self.left.clone(), new_left.clone()) <= K::zero() {
             if self.apex == self.left
                 || Vector2::tpdp(self.apex.clone(), self.right.clone(), new_left.clone())
-                    < K::zero()
+                    > K::zero()
             {
                 self.left = new_left;
                 self.left_index = self.curr_portal_index;
-
-                ControlFlow::Continue(None)
             } else {
                 self.path.push(self.right.clone());
 
@@ -96,19 +124,22 @@ impl<K: PoringKit> PortalFunnel<K> {
 
                 self.curr_portal_index = new_apex_index + 1;
 
-                ControlFlow::Continue(Some(self.apex.clone()))
+                return ControlFlow::Continue(Some(self.apex.clone()));
             }
-        } else {
-            self.curr_portal_index += 1;
-
-            ControlFlow::Continue(None)
         }
+
+        self.curr_portal_index += 1;
+
+        ControlFlow::Continue(None)
     }
 
     pub fn run_to(&mut self, to: Vector2<K>) -> Vec<Vector2<K>> {
         while self.step().is_continue() {}
 
+        //if self.path.last() != Some(&to) {
         self.path.push(to);
+        //}
+
         core::mem::take(&mut self.path)
     }
 }

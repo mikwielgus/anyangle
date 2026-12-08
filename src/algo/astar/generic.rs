@@ -56,8 +56,8 @@ pub struct GraphAstar<N, S> {
 }
 
 impl<N: Clone + Ord, S: AddTomagmaKit> GraphAstar<N, S> {
-    pub fn goal(&self) -> &N {
-        &self.goal
+    pub fn g_score(&self, node: &N) -> Option<S> {
+        self.g_scores.get(node).cloned()
     }
 
     pub fn curr_node(&self) -> &GraphAstarFrontierNode<N, S> {
@@ -66,6 +66,10 @@ impl<N: Clone + Ord, S: AddTomagmaKit> GraphAstar<N, S> {
 
     pub fn curr_graph_node(&self) -> &N {
         &self.curr_node.graph_node
+    }
+
+    pub fn goal(&self) -> &N {
+        &self.goal
     }
 
     pub fn new(start: N, goal: N) -> Self {

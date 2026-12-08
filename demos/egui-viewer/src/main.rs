@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use anyangle::{
-    algo::astar::CentroidAstar,
+    algo::{astar::CentroidAstar, funnel::PortalFunnel},
     mesh::triangle::{DelaunayMesh, DelaunayTriangleId, MultilayerDelaunayMesh},
     mlfa::{Contours, Navmesher, PolygonWithData},
 };
 use core::ops::ControlFlow;
 use eframe::egui::{self, Color32, Pos2, Sense, Stroke, Ui, Vec2};
+use numlike::types::Vector2;
 use std::f32::consts::TAU;
 
 const NUM_LAYERS: usize = 4;
@@ -218,6 +219,7 @@ struct ViewerApp {
     origin: Option<[i32; 2]>,
     destination: Option<[i32; 2]>,
     triangle_path: Option<(usize, Vec<DelaunayTriangleId>)>,
+    taut_path: Option<Vec<[i32; 2]>>,
 }
 
 impl ViewerApp {
@@ -249,11 +251,13 @@ impl ViewerApp {
             origin: None,
             destination: None,
             triangle_path: None,
+            taut_path: None,
         }
     }
 
     fn clear_triangle_path(&mut self) {
         self.triangle_path = None;
+        self.taut_path = None;
     }
 
     fn find_triangle_path(&mut self) {
@@ -293,8 +297,24 @@ impl ViewerApp {
 
         let goal_face = search.astar().goal().clone();
         let faces = search.reconstruct_path_to(&goal_face);
+        let mut funnel = PortalFunnel::new_from_mesh_triangles(
+            layer_mesh,
+            &faces,
+            Vector2::new(origin[0], origin[1]),
+            Vector2::new(destination[0], destination[1]),
+        );
+        let taut_path = funnel
+            .run_to(Vector2::new(destination[0], destination[1]))
+            .into_iter()
+            .map(|point| [point.x(), point.y()])
+            .collect::<Vec<_>>();
 
         self.triangle_path = Some((origin_layer, faces));
+        self.taut_path = if taut_path.len() >= 2 {
+            Some(taut_path)
+        } else {
+            None
+        };
     }
 
     fn world_to_screen(&self, p: [i32; 2]) -> Pos2 {
@@ -365,14 +385,13 @@ impl ViewerApp {
             );
 
             for (triangle_index, verts) in layer.vertices().iter().enumerate() {
-                let is_on_path = self.triangle_path.as_ref().is_some_and(
-                    |(path_layer, path)| {
+                let is_on_path = self
+                    .triangle_path
+                    .as_ref()
+                    .is_some_and(|(path_layer, path)| {
                         *path_layer == layer_i
-                            && path
-                                .iter()
-                                .any(|face| face.index() == triangle_index)
-                    },
-                );
+                            && path.iter().any(|face| face.index() == triangle_index)
+                    });
                 let tri = [
                     self.world_to_screen([verts[0].x(), verts[0].y()]),
                     self.world_to_screen([verts[1].x(), verts[1].y()]),
@@ -417,9 +436,19 @@ impl ViewerApp {
             );
         }
 
-        if self.triangle_path.is_none()
-            && let (Some(origin), Some(destination)) = (self.origin, self.destination)
-        {
+        if let Some(taut_path) = &self.taut_path {
+            let screen: Vec<Pos2> = taut_path
+                .iter()
+                .map(|&point| self.world_to_screen(point))
+                .collect();
+
+            if screen.len() >= 2 {
+                painter.add(egui::Shape::line(
+                    screen,
+                    Stroke::new(3.5, Color32::from_rgb(64, 196, 255)),
+                ));
+            }
+        } else if let (Some(origin), Some(destination)) = (self.origin, self.destination) {
             painter.line_segment(
                 [
                     self.world_to_screen(origin),
@@ -511,6 +540,13 @@ impl ViewerApp {
                 "triangle path: {} triangles on layer {layer}",
                 path.len()
             ));
+        }
+
+        if let Some(taut_path) = &self.taut_path {
+            ui.label(
+                egui::RichText::new(format!("taut path: {} points", taut_path.len()))
+                    .color(Color32::from_rgb(64, 196, 255)),
+            );
         }
     }
 }
