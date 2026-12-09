@@ -4,7 +4,7 @@
 
 use anyangle::{
     algo::{
-        astar::{CentroidAstar, CentroidYen},
+        astar::{StraightlineAstar, StraightlineYen},
         funnel::PortalFunnel,
     },
     mesh::triangle::{DelaunayMesh, DelaunayTriangleId, MultilayerDelaunayMesh},
@@ -337,7 +337,7 @@ impl ViewerApp {
         };
 
         let layer_mesh: &DelaunayMesh<i32> = &mesh.layers()[origin_layer];
-        let mut search = CentroidAstar::new(layer_mesh, start, goal);
+        let mut search = StraightlineAstar::new(layer_mesh, start, goal);
 
         loop {
             match search.step(layer_mesh) {
@@ -387,7 +387,7 @@ impl ViewerApp {
 
         let variants = {
             let layer_mesh: &DelaunayMesh<i32> = &mesh.layers()[origin_layer];
-            let mut yen = CentroidYen::new(start, goal, self.max_shortest_paths);
+            let mut yen = StraightlineYen::new(start, goal, self.max_shortest_paths);
 
             loop {
                 match yen.run_path(layer_mesh) {

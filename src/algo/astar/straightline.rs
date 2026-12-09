@@ -13,14 +13,14 @@ use crate::algo::astar::GraphAstar;
 use crate::mesh::traits::{FaceAdjacents, FaceCentroid};
 
 #[derive(Clone, Debug)]
-pub struct CentroidAstar<FaceId, K, D> {
+pub struct StraightlineAstar<FaceId, K, D> {
     astar: GraphAstar<FaceId, D>,
     // TODO: this should actually be able to run fine in 3D as well, so it
     // should be parametrized over the vector, not the scalar.
     goal: Vector2<K>,
 }
 
-impl<FaceId, K, D> CentroidAstar<FaceId, K, D>
+impl<FaceId, K, D> StraightlineAstar<FaceId, K, D>
 where
     FaceId: Clone + Ord,
     K: RingKit + Sqrt<Output = D>,

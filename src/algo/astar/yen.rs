@@ -9,10 +9,10 @@ use alloc::collections::{BTreeSet, BinaryHeap};
 use numlike::alg::{AddTomagmaKit, RingKit};
 use numlike::fns::Sqrt;
 
-use crate::algo::astar::CentroidAstar;
+use crate::algo::astar::StraightlineAstar;
 use crate::mesh::traits::{FaceAdjacents, FaceCentroid};
 
-pub struct CentroidYen<FaceId, D> {
+pub struct StraightlineYen<FaceId, D> {
     start: FaceId,
     goal: FaceId,
     max_paths: usize,
@@ -21,7 +21,7 @@ pub struct CentroidYen<FaceId, D> {
     done_base_path_count: usize,
 }
 
-impl<FaceId, D> CentroidYen<FaceId, D>
+impl<FaceId, D> StraightlineYen<FaceId, D>
 where
     FaceId: Clone + Ord,
     D: AddTomagmaKit,
@@ -54,7 +54,7 @@ where
         // No path has been found yet. So the algorithm is stepping for the first time.
         if self.shortest_paths.is_empty() {
             // TODO?: A* could be stepped too.
-            let mut astar = CentroidAstar::new(mesh, self.start.clone(), self.goal.clone());
+            let mut astar = StraightlineAstar::new(mesh, self.start.clone(), self.goal.clone());
 
             if astar.run(mesh).is_none() {
                 return ControlFlow::Break(None);
@@ -115,7 +115,7 @@ where
             }
 
             let spur_node = base_path[spur_index].clone();
-            let mut astar = CentroidAstar::new(mesh, spur_node.clone(), self.goal.clone());
+            let mut astar = StraightlineAstar::new(mesh, spur_node.clone(), self.goal.clone());
 
             if astar
                 .run_filtered(mesh, |from, to| {
