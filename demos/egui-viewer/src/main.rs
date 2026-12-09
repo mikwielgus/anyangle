@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use anyangle::{
-    algo::{astar::CentroidAstar, funnel::PortalFunnel},
+    algo::{
+        astar::{CentroidAstar, CentroidYen},
+        funnel::PortalFunnel,
+    },
     mesh::triangle::{DelaunayMesh, DelaunayTriangleId, MultilayerDelaunayMesh},
     mlfa::{Contours, Navmesher, PolygonWithData},
 };
@@ -13,6 +16,8 @@ use numlike::types::Vector2;
 use std::f32::consts::TAU;
 
 const NUM_LAYERS: usize = 4;
+const YEN_PATH_STROKE: f32 = 5.0;
+const SCENE_DIM_ALPHA: u8 = 95;
 
 fn layer_color(layer_index: usize) -> Color32 {
     let hue = (layer_index as f32 / NUM_LAYERS.max(1) as f32) * 360.0;
@@ -48,6 +53,33 @@ fn hsv_to_rgb(h: f32, s: f32, v: f32) -> (f32, f32, f32) {
 
 fn with_alpha(color: Color32, alpha: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), alpha)
+}
+
+fn yen_path_color(index: usize) -> Color32 {
+    let hue = index as f32 * 53.0 % 360.0;
+    let (r, g, b) = hsv_to_rgb(hue, 0.9, 1.0);
+
+    Color32::from_rgb((r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8)
+}
+
+fn funnel_taut_points(
+    layer_mesh: &DelaunayMesh<i32>,
+    faces: &[DelaunayTriangleId],
+    origin: [i32; 2],
+    destination: [i32; 2],
+) -> Vec<[i32; 2]> {
+    let mut funnel = PortalFunnel::new_from_mesh_triangles(
+        layer_mesh,
+        faces,
+        Vector2::new(origin[0], origin[1]),
+        Vector2::new(destination[0], destination[1]),
+    );
+
+    funnel
+        .run_to(Vector2::new(destination[0], destination[1]))
+        .into_iter()
+        .map(|point| [point.x(), point.y()])
+        .collect()
 }
 
 fn is_point_in_triangle(p: [i32; 2], triangle: &[[i32; 2]; 3]) -> bool {
@@ -220,6 +252,9 @@ struct ViewerApp {
     destination: Option<[i32; 2]>,
     triangle_path: Option<(usize, Vec<DelaunayTriangleId>)>,
     taut_path: Option<Vec<[i32; 2]>>,
+    yen_path_variants: Option<(usize, Vec<Vec<DelaunayTriangleId>>)>,
+    yen_taut_paths: Vec<Vec<[i32; 2]>>,
+    max_shortest_paths: usize,
 }
 
 impl ViewerApp {
@@ -252,12 +287,32 @@ impl ViewerApp {
             destination: None,
             triangle_path: None,
             taut_path: None,
+            yen_path_variants: None,
+            yen_taut_paths: Vec::new(),
+            max_shortest_paths: 8,
         }
     }
 
     fn clear_triangle_path(&mut self) {
         self.triangle_path = None;
         self.taut_path = None;
+        self.yen_path_variants = None;
+        self.yen_taut_paths.clear();
+    }
+
+    fn is_yen_overlay_active(&self) -> bool {
+        !self.yen_taut_paths.is_empty()
+    }
+
+    fn triangle_on_any_yen_path(&self, layer_index: usize, triangle_index: usize) -> bool {
+        self.yen_path_variants
+            .as_ref()
+            .is_some_and(|(path_layer, variants)| {
+                *path_layer == layer_index
+                    && variants
+                        .iter()
+                        .any(|path| path.iter().any(|face| face.index() == triangle_index))
+            })
     }
 
     fn find_triangle_path(&mut self) {
@@ -297,24 +352,73 @@ impl ViewerApp {
 
         let goal_face = search.astar().goal().clone();
         let faces = search.reconstruct_path_to(&goal_face);
-        let mut funnel = PortalFunnel::new_from_mesh_triangles(
-            layer_mesh,
-            &faces,
-            Vector2::new(origin[0], origin[1]),
-            Vector2::new(destination[0], destination[1]),
-        );
-        let taut_path = funnel
-            .run_to(Vector2::new(destination[0], destination[1]))
-            .into_iter()
-            .map(|point| [point.x(), point.y()])
-            .collect::<Vec<_>>();
+        let taut_path = funnel_taut_points(layer_mesh, &faces, origin, destination);
 
+        self.yen_path_variants = None;
+        self.yen_taut_paths.clear();
         self.triangle_path = Some((origin_layer, faces));
         self.taut_path = if taut_path.len() >= 2 {
             Some(taut_path)
         } else {
             None
         };
+    }
+
+    fn find_k_shortest_paths(&mut self) {
+        let (Some(origin), Some(destination)) = (self.origin, self.destination) else {
+            return;
+        };
+
+        let mesh = &self.navmesher.navmeshes()[self.active_parallel_row];
+        let Some((origin_layer, start)) = locate_triangle(mesh, origin, &self.layer_visible) else {
+            self.clear_triangle_path();
+            return;
+        };
+        let Some((destination_layer, goal)) =
+            locate_triangle(mesh, destination, &self.layer_visible)
+        else {
+            self.clear_triangle_path();
+            return;
+        };
+
+        if origin_layer != destination_layer {
+            return;
+        }
+
+        let variants = {
+            let layer_mesh: &DelaunayMesh<i32> = &mesh.layers()[origin_layer];
+            let mut yen = CentroidYen::new(start, goal, self.max_shortest_paths);
+
+            loop {
+                match yen.run_path(layer_mesh) {
+                    ControlFlow::Continue(_) => {}
+                    ControlFlow::Break(Some(_)) => break,
+                    ControlFlow::Break(None) => {
+                        self.clear_triangle_path();
+                        return;
+                    }
+                }
+            }
+
+            yen.paths().to_vec()
+        };
+
+        if variants.is_empty() {
+            self.clear_triangle_path();
+            return;
+        }
+
+        let layer_mesh: &DelaunayMesh<i32> = &mesh.layers()[origin_layer];
+        let yen_taut_paths = variants
+            .iter()
+            .map(|faces| funnel_taut_points(layer_mesh, faces, origin, destination))
+            .filter(|path| path.len() >= 2)
+            .collect();
+
+        self.triangle_path = None;
+        self.taut_path = None;
+        self.yen_path_variants = Some((origin_layer, variants));
+        self.yen_taut_paths = yen_taut_paths;
     }
 
     fn world_to_screen(&self, p: [i32; 2]) -> Pos2 {
@@ -343,6 +447,14 @@ impl ViewerApp {
 
     fn paint_scene(&self, painter: &egui::Painter) {
         let mesh = &self.navmesher.navmeshes()[self.active_parallel_row];
+        let dim_scene = self.is_yen_overlay_active();
+        let scene_alpha = |alpha: u8| {
+            if dim_scene {
+                alpha.min(SCENE_DIM_ALPHA)
+            } else {
+                alpha
+            }
+        };
 
         let n_inter = self.interlamina_visible.len();
 
@@ -352,7 +464,7 @@ impl ViewerApp {
             }
 
             let accent = interlamina_color(inter_i, n_inter.max(1));
-            let stroke = Stroke::new(4.25, with_alpha(accent, 235));
+            let stroke = Stroke::new(4.25, with_alpha(accent, scene_alpha(235)));
             let inter = &self.navmesher.laminate().interlaminas()[inter_i];
 
             for polygon in inter.main().polygons().values() {
@@ -362,7 +474,7 @@ impl ViewerApp {
                     self.draw_closed_polyline(
                         painter,
                         interior,
-                        Stroke::new(3.0, with_alpha(accent, 220)),
+                        Stroke::new(3.0, with_alpha(accent, scene_alpha(220))),
                     );
                 }
             }
@@ -374,33 +486,42 @@ impl ViewerApp {
             }
 
             let fill = layer_color(layer_i);
-            let fill_a = with_alpha(fill, if layer_i == self.active_layer { 50 } else { 30 });
+            let base_fill_alpha = if layer_i == self.active_layer { 50 } else { 30 };
+            let fill_a = with_alpha(fill, scene_alpha(base_fill_alpha));
             let stroke = Stroke::new(
                 if layer_i == self.active_layer {
                     1.0
                 } else {
                     0.6
                 },
-                with_alpha(fill, 140),
+                with_alpha(fill, scene_alpha(140)),
             );
 
             for (triangle_index, verts) in layer.vertices().iter().enumerate() {
-                let is_on_path = self
-                    .triangle_path
-                    .as_ref()
-                    .is_some_and(|(path_layer, path)| {
-                        *path_layer == layer_i
-                            && path.iter().any(|face| face.index() == triangle_index)
-                    });
+                let is_on_path = if dim_scene {
+                    self.triangle_on_any_yen_path(layer_i, triangle_index)
+                } else {
+                    self.triangle_path
+                        .as_ref()
+                        .is_some_and(|(path_layer, path)| {
+                            *path_layer == layer_i
+                                && path.iter().any(|face| face.index() == triangle_index)
+                        })
+                };
                 let tri = [
                     self.world_to_screen([verts[0].x(), verts[0].y()]),
                     self.world_to_screen([verts[1].x(), verts[1].y()]),
                     self.world_to_screen([verts[2].x(), verts[2].y()]),
                 ];
                 let (fill_a, stroke) = if is_on_path {
+                    let corridor_alpha = if dim_scene { 55 } else { 90 };
+
                     (
-                        with_alpha(Color32::from_rgb(255, 220, 60), 90),
-                        Stroke::new(2.5, Color32::from_rgb(255, 220, 60)),
+                        with_alpha(Color32::from_rgb(255, 220, 60), scene_alpha(corridor_alpha)),
+                        Stroke::new(
+                            2.5,
+                            with_alpha(Color32::from_rgb(255, 220, 60), scene_alpha(200)),
+                        ),
                     )
                 } else {
                     (fill_a, stroke)
@@ -410,33 +531,50 @@ impl ViewerApp {
             }
         }
 
+        let origin_fill = if dim_scene {
+            with_alpha(Color32::from_rgb(80, 220, 120), SCENE_DIM_ALPHA)
+        } else {
+            Color32::from_rgb(80, 220, 120)
+        };
+        let destination_fill = if dim_scene {
+            with_alpha(Color32::from_rgb(240, 90, 90), SCENE_DIM_ALPHA)
+        } else {
+            Color32::from_rgb(240, 90, 90)
+        };
+
         if let Some(origin) = self.origin {
-            painter.circle_filled(
-                self.world_to_screen(origin),
-                7.0,
-                Color32::from_rgb(80, 220, 120),
-            );
+            painter.circle_filled(self.world_to_screen(origin), 7.0, origin_fill);
             painter.circle_stroke(
                 self.world_to_screen(origin),
                 7.0,
-                Stroke::new(2.0, Color32::WHITE),
+                Stroke::new(2.0, with_alpha(Color32::WHITE, scene_alpha(255))),
             );
         }
 
         if let Some(destination) = self.destination {
-            painter.circle_filled(
-                self.world_to_screen(destination),
-                7.0,
-                Color32::from_rgb(240, 90, 90),
-            );
+            painter.circle_filled(self.world_to_screen(destination), 7.0, destination_fill);
             painter.circle_stroke(
                 self.world_to_screen(destination),
                 7.0,
-                Stroke::new(2.0, Color32::WHITE),
+                Stroke::new(2.0, with_alpha(Color32::WHITE, scene_alpha(255))),
             );
         }
 
-        if let Some(taut_path) = &self.taut_path {
+        if dim_scene {
+            for (path_index, taut_path) in self.yen_taut_paths.iter().enumerate() {
+                let screen: Vec<Pos2> = taut_path
+                    .iter()
+                    .map(|&point| self.world_to_screen(point))
+                    .collect();
+
+                if screen.len() >= 2 {
+                    painter.add(egui::Shape::line(
+                        screen,
+                        Stroke::new(YEN_PATH_STROKE, yen_path_color(path_index)),
+                    ));
+                }
+            }
+        } else if let Some(taut_path) = &self.taut_path {
             let screen: Vec<Pos2> = taut_path
                 .iter()
                 .map(|&point| self.world_to_screen(point))
@@ -535,6 +673,26 @@ impl ViewerApp {
             self.find_triangle_path();
         }
 
+        ui.add(egui::Slider::new(&mut self.max_shortest_paths, 1..=16).text("k shortest paths"));
+
+        if ui
+            .add_enabled(can_find, egui::Button::new("Find k shortest paths (Yen)"))
+            .clicked()
+        {
+            self.find_k_shortest_paths();
+        }
+
+        if let Some((layer, variants)) = &self.yen_path_variants {
+            ui.label(format!("Yen: {} paths on layer {layer}", variants.len()));
+        }
+
+        if self.is_yen_overlay_active() {
+            ui.label(format!(
+                "showing {} taut paths (bright overlay)",
+                self.yen_taut_paths.len()
+            ));
+        }
+
         if let Some((layer, path)) = &self.triangle_path {
             ui.label(format!(
                 "triangle path: {} triangles on layer {layer}",
@@ -565,7 +723,9 @@ impl eframe::App for ViewerApp {
                 ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
             let rect = response.rect;
 
-            painter.rect_filled(rect, 0.0, Color32::from_gray(12));
+            let canvas_gray = if self.is_yen_overlay_active() { 8 } else { 12 };
+
+            painter.rect_filled(rect, 0.0, Color32::from_gray(canvas_gray));
 
             if response.hovered() {
                 let scroll = ui.input(|i| i.smooth_scroll_delta.y);
