@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use anyangle::{
+    algo::diagonal_taxicab as alg_dgtc,
     flat::{
         FrozenTesselation, GetLayerIds, LayerIds, Tesselation, Topo2DComplex,
         astar::{Endpoint, FunnelEntry, Node, astar},
     },
-    math::diagonal_taxicab::Norm as DiagonalTaxicabNorm,
+    math::diagonal_taxicab::{self as math_dgtc, Norm as DiagonalTaxicabNorm},
 };
+
 use core::ops::ControlFlow;
 use macroquad::prelude::*;
 use rstared::{AABB, RTree, RTreeObject};
@@ -325,23 +327,56 @@ async fn main() {
                     }
                     FunnelEntry::Point(pt) => {
                         if let Some(last_pt) = last_point {
-                            let points = [last_pt.fixed, pt.fixed].map(|fixed| {
-                                viewport.translate(&navmesh.vertices()[fixed as usize])
-                            });
+                            let points = [last_pt.fixed, pt.fixed]
+                                .map(|fixed| navmesh.vertices()[fixed as usize]);
                             let (thickness, color) = if encountered_layer_transition {
                                 (4.375, MAGENTA)
                             } else {
                                 (3.55, RED)
                             };
 
-                            draw_line(
-                                points[0][0],
-                                points[0][1],
-                                points[1][0],
-                                points[1][1],
-                                thickness,
-                                color,
-                            );
+                            // this is inefficient, but better than nothing.
+                            let mut mode = math_dgtc::CurrentMode::AlongAxis;
+                            let lines = alg_dgtc::render_subdivide::<
+                                _,
+                                _,
+                                core::convert::Infallible,
+                                _,
+                                Vec<_>,
+                                _,
+                                _,
+                            >(
+                                &points,
+                                |_, _| Ok(()),
+                                |(), endpoints| {
+                                    // TODO: area restriction to faces
+                                    let (mut path, new_mode) =
+                                        alg_dgtc::render_by_minflip(None, endpoints, mode).unwrap();
+                                    mode = new_mode;
+                                    path.pop();
+                                    path
+                                },
+                            )
+                            .unwrap();
+                            let lines = match lines {
+                                alg_dgtc::SubdivideData::SinglePoint(_) => vec![],
+                                alg_dgtc::SubdivideData::Aligned(pts) => {
+                                    pts.map(|pt| viewport.translate(&pt)).to_vec()
+                                }
+                                alg_dgtc::SubdivideData::Complex(cplx) => cplx
+                                    .into_iter()
+                                    .flatten()
+                                    .chain(core::iter::once(points[1]))
+                                    .map(|pt| viewport.translate(&pt))
+                                    .collect(),
+                            };
+
+                            for line in lines.array_windows::<2>() {
+                                draw_line(
+                                    line[0][0], line[0][1], line[1][0], line[1][1], thickness,
+                                    color,
+                                );
+                            }
                             encountered_layer_transition &= last_pt.fixed == pt.fixed;
                         } else {
                             encountered_layer_transition = false;
