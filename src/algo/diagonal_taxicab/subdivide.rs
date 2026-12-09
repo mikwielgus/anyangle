@@ -125,17 +125,10 @@ where
 }
 
 #[doc(hidden)]
-/// This function attempts to render a 45° path such that it is closest to the
+/// This function attempts to render a 45° path naively.
 ///
 /// This function doesn't have a settled API yet and should be considered unstable.
-///
-/// ## Preconditions
-/// * `poly_area` must be a convex polygon
-/// * `endpoints` need to be contained in the polygon (excl. its boundary, inflate it if necessary)
-pub fn render_direct_step<Scalar>(
-    _poly_area: &[[Scalar; 2]],
-    endpoints: &[[Scalar; 2]; 2],
-) -> Option<Vec<[Scalar; 2]>>
+pub fn render_direct_step<Scalar>(endpoints: &[[Scalar; 2]; 2]) -> Option<Vec<[Scalar; 2]>>
 where
     Scalar: Abs<Output = Scalar>
         + Div<Output = Scalar>
@@ -144,8 +137,6 @@ where
         + OverlayInt
         + TryInto<usize>,
 {
-    // TODO: check that the result is contained in poly_area.
-
     Some(
         match render_subdivide::<_, _, core::convert::Infallible, [[Scalar; 2]; 2], Vec<_>, _, _>(
             endpoints,
@@ -181,15 +172,7 @@ mod tests {
         let half = 10;
         let full = 20;
         assert_eq!(
-            render_direct_step::<i64>(
-                &[
-                    [-1, -1],
-                    [half + 1, -1],
-                    [half + 1, full + 1],
-                    [-1, full + 1],
-                ],
-                &[[0, 0], [half, full]],
-            ),
+            render_direct_step::<i64>(&[[0, 0], [half, full]],),
             Some(vec![
                 [0, 0],
                 [0, 1],

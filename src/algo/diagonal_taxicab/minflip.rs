@@ -26,10 +26,10 @@ use crate::math::diagonal_taxicab::*;
 /// ## Other arguments
 /// * `init_mode` decides the initial [`CurrentMode`] which should be tried (and gets flipped if it fails)
 pub fn render_by_minflip<Scalar>(
-    poly_area: &[[Scalar; 2]],
+    poly_area: Option<&[[Scalar; 2]]>,
     [start_point, end_point]: &[[Scalar; 2]; 2],
     init_mode: CurrentMode,
-) -> Option<Vec<[Scalar; 2]>>
+) -> Option<(Vec<[Scalar; 2]>, CurrentMode)>
 where
     Scalar: Abs<Output = Scalar> + ToringKit + OverlayInt,
 {
@@ -40,7 +40,7 @@ where
     let norm = dgtc_polygon_data.norm();
 
     let mut intersections = None;
-    {
+    if let Some(poly_area) = poly_area {
         let dgtc_polygon: Vec<_> = dgtc_polygon_data
             .polygon()
             .iter()
@@ -104,7 +104,7 @@ where
     }
     points.push(last_point);
 
-    Some(points)
+    Some((points, mode))
 }
 
 #[cfg(test)]
@@ -117,29 +117,29 @@ mod tests {
         let full = 20;
         assert_eq!(
             render_by_minflip::<i64>(
-                &[
+                Some(&[
                     [-1, -1],
                     [half + 1, -1],
                     [half + 1, full + 1],
                     [-1, full + 1],
-                ],
+                ]),
                 &[[0, 0], [half, full]],
                 CurrentMode::AlongAxis,
             ),
-            Some(vec![[0, 0], [0, 10], [10, 20]]),
+            Some((vec![[0, 0], [0, 10], [10, 20]], CurrentMode::Diagonal)),
         );
         assert_eq!(
             render_by_minflip::<i64>(
-                &[
+                Some(&[
                     [-1, -1],
                     [half + 1, -1],
                     [half + 1, full + 1],
                     [-1, full + 1],
-                ],
+                ]),
                 &[[0, 0], [half, full]],
                 CurrentMode::Diagonal,
             ),
-            Some(vec![[0, 0], [10, 10], [10, 20]]),
+            Some((vec![[0, 0], [10, 10], [10, 20]], CurrentMode::AlongAxis)),
         );
     }
 }

@@ -11,7 +11,7 @@ use core::{
 use numlike::elem::{AssocConstZero, FnOne, FnZero, IsZero};
 use numlike::fns::Abs;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CurrentMode {
     AlongAxis,
     Diagonal,
