@@ -69,6 +69,7 @@ where
         // the final triangle
         end: &Node<T::FaceId>,
     ) -> (Vec<FunnelEntry<T::VertexId>>, Vec<Node<T::FaceId>>) {
+        let end_face = end.fixed;
         let end = Node {
             fixed: BestPathKey::Face(end.fixed),
             layer: end.layer,
@@ -104,10 +105,11 @@ where
             },
             _ => panic!("Start of every path is a vertex"),
         };
-        let mut funnel = super::funnel::SimpleFunnel::<T::Scalar, Node<T::VertexId>>::new((
-            self.mesh.vertex_position(start.fixed),
-            start,
-        ));
+        let mut funnel =
+            super::funnel::SimpleFunnel::<T::Scalar, T::FaceId, Node<T::VertexId>>::new((
+                self.mesh.vertex_position(start.fixed),
+                start,
+            ));
         let mut ret = Vec::<FunnelEntry<T::VertexId>>::new();
 
         if start.layer != best_path.first().unwrap().layer {
@@ -144,15 +146,18 @@ where
                     let Some(portal) = self.mesh.portal_between(i.fixed, j.fixed) else {
                         return (Vec::new(), Vec::new());
                     };
-                    funnel.push(portal.map(|fixed| {
-                        (
-                            self.mesh.vertex_position(fixed),
-                            Node {
-                                fixed,
-                                layer: j.layer,
-                            },
-                        )
-                    }));
+                    funnel.push(
+                        portal.map(|fixed| {
+                            (
+                                self.mesh.vertex_position(fixed),
+                                Node {
+                                    fixed,
+                                    layer: j.layer,
+                                },
+                            )
+                        }),
+                        [i.fixed, j.fixed],
+                    );
                 }
             }
         }
@@ -160,7 +165,7 @@ where
         ret.extend(
             funnel
                 .with_epsilon(self.epsilon.clone())
-                .map(|(_, node)| FunnelEntry::Point(node)),
+                .map(|(_, node, _)| FunnelEntry::Point(node)),
         );
 
         let final_measure_point = &funnel.apex;
@@ -177,12 +182,15 @@ where
                     },
                 );
                 let mut final_funnel = funnel.clone();
-                final_funnel.push([final_end_pos.clone(), final_end_pos.clone()]);
+                final_funnel.push(
+                    [final_end_pos.clone(), final_end_pos.clone()],
+                    [end_face, end_face],
+                );
                 let final_stretch = final_funnel
                     .with_epsilon(self.epsilon.clone())
                     .collect::<Vec<_>>();
                 let final_stretch_positions = iter::once(final_measure_point.0.clone())
-                    .chain(final_stretch.iter().map(|(pos, _)| pos.clone()))
+                    .chain(final_stretch.iter().map(|(pos, _, _)| pos.clone()))
                     .chain(iter::once(final_end_pos.0))
                     .collect::<Vec<_>>();
                 let length = final_stretch_positions
@@ -195,7 +203,7 @@ where
             .collect();
         choices.sort_by_key(|(k, _, _)| k.clone());
         let &(_, ref final_stretch, mut final_end) = choices.first().unwrap();
-        for (_, new_apex) in final_stretch {
+        for (_, new_apex, _) in final_stretch {
             final_end.layer = new_apex.layer;
             ret.push(FunnelEntry::Point(*new_apex));
         }
