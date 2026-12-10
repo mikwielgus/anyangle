@@ -57,10 +57,10 @@ where
         };
         mode = Some(new_mode);
 
-        if let Some(old_mode) = old_mode {
-            if old_mode != new_mode || x == x1 {
-                ret.push(pt);
-            }
+        if let Some(old_mode) = old_mode
+            && (old_mode != new_mode || x == x1)
+        {
+            ret.push(pt);
         }
     }
     ret

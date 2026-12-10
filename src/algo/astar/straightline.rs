@@ -145,7 +145,7 @@ where
         let mut new_nodes = Vec::new();
 
         for adjacent in mesh
-            .face_adjacents(&curr)
+            .face_adjacents(curr)
             .filter(|adjacent| filter(curr, adjacent))
         {
             let adjacent_centroid = mesh.face_centroid(&adjacent);
