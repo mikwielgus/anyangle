@@ -95,13 +95,13 @@ impl<K> Faced for ConvexPolygonization<K> {
     type FaceId = ConvexPolygonId;
 }
 
-impl<K: Clone> FaceContour<K> for ConvexPolygonization<K> {
+impl<K: Clone> FaceContour<Vector2<K>> for ConvexPolygonization<K> {
     fn face_contour(&self, face: &ConvexPolygonId) -> impl Iterator<Item = Vector2<K>> + '_ {
         self.polygons[face.index()].iter().cloned()
     }
 }
 
-impl<K: FieldKit> FaceCentroid<K> for ConvexPolygonization<K>
+impl<K: FieldKit> FaceCentroid<Vector2<K>> for ConvexPolygonization<K>
 where
     usize: CastInto<K>,
 {

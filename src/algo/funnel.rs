@@ -48,8 +48,8 @@ impl<K: PoringKit> PortalFunnel<K> {
         to: Vector2<K>,
     ) -> PortalFunnel<K>
     where
-        M: FaceContourArray<K, 3, FaceId = FaceId>
-            + FacesSharedVerticesConstN<K, 2, FaceId = FaceId>,
+        M: FaceContourArray<Vector2<K>, 3, FaceId = FaceId>
+            + FacesSharedVerticesConstN<Vector2<K>, 2, FaceId = FaceId>,
     {
         let mut portals = Vec::with_capacity(corridor.len() - 1);
 

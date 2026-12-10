@@ -111,19 +111,19 @@ impl<K> Faced for DelaunayTriangulation<K> {
     type FaceId = DelaunayTriangleId;
 }
 
-impl<K: Clone> FaceContour<K> for DelaunayTriangulation<K> {
+impl<K: Clone> FaceContour<Vector2<K>> for DelaunayTriangulation<K> {
     fn face_contour(&self, face: &DelaunayTriangleId) -> impl Iterator<Item = Vector2<K>> + '_ {
         self.triangles[face.index()].iter().cloned()
     }
 }
 
-impl<K> FaceContourArray<K, 3> for DelaunayTriangulation<K> {
+impl<K> FaceContourArray<Vector2<K>, 3> for DelaunayTriangulation<K> {
     fn face_contour_array(&self, face: &DelaunayTriangleId) -> &[Vector2<K>; 3] {
         &self.triangles[face.index()]
     }
 }
 
-impl<K: FieldKit> FaceCentroid<K> for DelaunayTriangulation<K> {
+impl<K: FieldKit> FaceCentroid<Vector2<K>> for DelaunayTriangulation<K> {
     fn face_centroid(&self, face: &DelaunayTriangleId) -> Vector2<K> {
         let three = K::one() + K::one() + K::one();
         let triangle = &self.triangles[face.index()];
@@ -194,19 +194,19 @@ impl<K> Faced for DelaunayMesh<K> {
     type FaceId = DelaunayTriangleId;
 }
 
-impl<K: Clone> FaceContour<K> for DelaunayMesh<K> {
+impl<K: Clone> FaceContour<Vector2<K>> for DelaunayMesh<K> {
     fn face_contour(&self, face: &DelaunayTriangleId) -> impl Iterator<Item = Vector2<K>> + '_ {
         self.triangulation.face_contour(face)
     }
 }
 
-impl<K> FaceContourArray<K, 3> for DelaunayMesh<K> {
+impl<K> FaceContourArray<Vector2<K>, 3> for DelaunayMesh<K> {
     fn face_contour_array(&self, face: &DelaunayTriangleId) -> &[Vector2<K>; 3] {
         self.triangulation.face_contour_array(face)
     }
 }
 
-impl<K: FieldKit> FaceCentroid<K> for DelaunayMesh<K> {
+impl<K: FieldKit> FaceCentroid<Vector2<K>> for DelaunayMesh<K> {
     fn face_centroid(&self, face: &DelaunayTriangleId) -> Vector2<K> {
         self.triangulation.face_centroid(face)
     }
@@ -230,7 +230,7 @@ impl<K> FaceAdjacentsArrayOfOptions<3> for DelaunayMesh<K> {
     }
 }
 
-impl<K: Clone + PartialEq + Zero> FacesSharedVerticesConstN<K, 2> for DelaunayMesh<K> {
+impl<K: Clone + PartialEq + Zero> FacesSharedVerticesConstN<Vector2<K>, 2> for DelaunayMesh<K> {
     fn faces_shared_vertices(
         &self,
         face1: &DelaunayTriangleId,

@@ -2,8 +2,6 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use numlike::types::Vector2;
-
 pub trait Faced {
     type FaceId;
 }
@@ -11,16 +9,16 @@ pub trait Faced {
 // TODO: these traits should actually be able to run fine in 3D as well, so they
 // should be parametrized over the vector, not the scalar.
 
-pub trait FaceContour<K>: Faced {
-    fn face_contour(&self, face: &Self::FaceId) -> impl Iterator<Item = Vector2<K>> + '_;
+pub trait FaceContour<V>: Faced {
+    fn face_contour(&self, face: &Self::FaceId) -> impl Iterator<Item = V> + '_;
 }
 
-pub trait FaceContourArray<K, const N: usize>: Faced {
-    fn face_contour_array(&self, face: &Self::FaceId) -> &[Vector2<K>; N];
+pub trait FaceContourArray<V, const N: usize>: Faced {
+    fn face_contour_array(&self, face: &Self::FaceId) -> &[V; N];
 }
 
-pub trait FaceCentroid<K>: Faced {
-    fn face_centroid(&self, face: &Self::FaceId) -> Vector2<K>;
+pub trait FaceCentroid<V>: Faced {
+    fn face_centroid(&self, face: &Self::FaceId) -> V;
 }
 
 pub trait FaceAdjacents: Faced {
@@ -35,12 +33,8 @@ pub trait FaceAdjacentsArrayOfOptions<const N: usize>: Faced {
     fn face_adjacents_array_of_options(&self, face: &Self::FaceId) -> &[Option<Self::FaceId>; N];
 }
 
-pub trait FacesSharedVerticesConstN<K, const N: usize>: Faced {
-    fn faces_shared_vertices(
-        &self,
-        face1: &Self::FaceId,
-        face2: &Self::FaceId,
-    ) -> Option<[Vector2<K>; N]>;
+pub trait FacesSharedVerticesConstN<V, const N: usize>: Faced {
+    fn faces_shared_vertices(&self, face1: &Self::FaceId, face2: &Self::FaceId) -> Option<[V; N]>;
 }
 
 pub trait Layered {

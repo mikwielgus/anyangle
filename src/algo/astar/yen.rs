@@ -9,6 +9,7 @@ use alloc::collections::{BTreeSet, BinaryHeap};
 use alloc::vec::Vec;
 use numlike::alg::{AddTomagmaKit, RingKit};
 use numlike::fns::Sqrt;
+use numlike::types::Vector2;
 
 use crate::algo::astar::StraightlineAstar;
 use crate::mesh::traits::{FaceAdjacents, FaceCentroid};
@@ -45,7 +46,7 @@ where
     pub fn run_path<M, K>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, Vec<FaceId>>
     where
         K: RingKit + Sqrt<Output = D>,
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         // Reached the amount of paths requested. Algorithm finishes successfully..
         if self.shortest_paths.len() >= self.max_paths {
@@ -86,7 +87,7 @@ where
     fn make_candidates<M, K>(&mut self, mesh: &M, base_path: &[FaceId])
     where
         K: RingKit + Sqrt<Output = D>,
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         // A path with only two nodes has nothing to deviate from, so return
         // immediately.
@@ -156,7 +157,7 @@ where
     where
         K: RingKit + Sqrt<Output = D>,
         D: AddTomagmaKit,
-        M: FaceCentroid<K, FaceId = FaceId>,
+        M: FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         let mut cost = D::default();
 

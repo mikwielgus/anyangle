@@ -36,7 +36,7 @@ where
 
     pub fn new<M>(mesh: &M, start: FaceId, goal: FaceId) -> Self
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         Self {
             astar: GraphAstar::new(start, goal.clone()),
@@ -46,7 +46,7 @@ where
 
     pub fn step<M>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, FaceId>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         self.step_filtered(mesh, |_, _| true)
     }
@@ -57,7 +57,7 @@ where
         filter: impl Fn(&FaceId, &FaceId) -> bool,
     ) -> ControlFlow<Option<&mut Self>, FaceId>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         let curr = self.astar.curr_graph_node().clone();
         let new_nodes = self.adjacents_filtered(mesh, &curr, filter);
@@ -71,7 +71,7 @@ where
 
     pub fn run<M>(&mut self, mesh: &M) -> Option<&mut Self>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         self.run_filtered(mesh, |_, _| true)
     }
@@ -82,7 +82,7 @@ where
         filter: impl Fn(&FaceId, &FaceId) -> bool,
     ) -> Option<&mut Self>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         loop {
             match self.step_filtered(mesh, &filter) {
@@ -99,7 +99,7 @@ where
         mut shall_continue: impl FnMut() -> bool,
     ) -> ControlFlow<Option<&mut Self>>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         while shall_continue() {
             match self.step(mesh) {
@@ -119,7 +119,7 @@ where
         timeout: std::time::Duration,
     ) -> ControlFlow<Option<&mut Self>>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         let start_time = std::time::Instant::now();
 
@@ -140,7 +140,7 @@ where
         filter: impl Fn(&FaceId, &FaceId) -> bool,
     ) -> Vec<(D, D, FaceId)>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
     {
         let curr_centroid = mesh.face_centroid(curr);
         let mut new_nodes = Vec::new();
