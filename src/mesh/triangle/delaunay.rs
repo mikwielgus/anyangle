@@ -69,7 +69,7 @@ where
                     .map(|contour| {
                         contour
                             .into_iter()
-                            .map(|p| IntPoint::new(p.x(), p.y()))
+                            .map(|p| IntPoint::new(p.x, p.y))
                             .collect()
                     })
                     .collect()
@@ -89,9 +89,18 @@ where
                 let v = &triangle.vertices;
 
                 [
-                    Vector2::new(points[v[0].index].x, points[v[0].index].y),
-                    Vector2::new(points[v[1].index].x, points[v[1].index].y),
-                    Vector2::new(points[v[2].index].x, points[v[2].index].y),
+                    Vector2 {
+                        x: points[v[0].index].x,
+                        y: points[v[0].index].y,
+                    },
+                    Vector2 {
+                        x: points[v[1].index].x,
+                        y: points[v[1].index].y,
+                    },
+                    Vector2 {
+                        x: points[v[2].index].x,
+                        y: points[v[2].index].y,
+                    },
                 ]
             })
             .collect()
@@ -119,10 +128,11 @@ impl<K: FieldKit> FaceCentroid<K> for DelaunayTriangulation<K> {
         let three = K::one() + K::one() + K::one();
         let triangle = &self.triangles[face.index()];
 
-        Vector2::new(
-            (triangle[0].x() + triangle[1].x() + triangle[2].x()) / three.clone(),
-            (triangle[0].y() + triangle[1].y() + triangle[2].y()) / three,
-        )
+        Vector2 {
+            x: (triangle[0].x.clone() + triangle[1].x.clone() + triangle[2].x.clone())
+                / three.clone(),
+            y: (triangle[0].y.clone() + triangle[1].y.clone() + triangle[2].y.clone()) / three,
+        }
     }
 }
 

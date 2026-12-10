@@ -387,9 +387,9 @@ async fn main() {
             let line_w = if active { 2.35 } else { 1.2 };
 
             for verts in layer.vertices() {
-                let a = world_to_screen([verts[0].x(), verts[0].y()], origin, zoom);
-                let b = world_to_screen([verts[1].x(), verts[1].y()], origin, zoom);
-                let c = world_to_screen([verts[2].x(), verts[2].y()], origin, zoom);
+                let a = world_to_screen([verts[0].x, verts[0].y], origin, zoom);
+                let b = world_to_screen([verts[1].x, verts[1].y], origin, zoom);
+                let c = world_to_screen([verts[2].x, verts[2].y], origin, zoom);
                 draw_triangle(a, b, c, fill_a);
                 draw_triangle_lines(a, b, c, line_w, stroke);
             }

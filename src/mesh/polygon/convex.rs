@@ -68,7 +68,7 @@ where
                     .map(|contour| {
                         contour
                             .into_iter()
-                            .map(|p| IntPoint::new(p.x(), p.y()))
+                            .map(|p| IntPoint::new(p.x, p.y))
                             .collect()
                     })
                     .collect()
@@ -84,7 +84,7 @@ where
             .map(|polygon| {
                 polygon
                     .into_iter()
-                    .map(|v| Vector2::new(v.x, v.y))
+                    .map(|v| Vector2 { x: v.x, y: v.y })
                     .collect()
             })
             .collect()
@@ -108,12 +108,12 @@ where
     fn face_centroid(&self, face: &Self::FaceId) -> Vector2<K> {
         let polygon = &self.polygons[face.index()];
 
-        polygon
-            .iter()
-            .cloned()
-            .fold(Vector2::new(K::zero(), K::zero()), |acc, vertex| {
-                acc + vertex
-            })
-            / polygon.len().cast_into()
+        polygon.iter().cloned().fold(
+            Vector2 {
+                x: K::zero(),
+                y: K::zero(),
+            },
+            |acc, vertex| acc + vertex,
+        ) / polygon.len().cast_into()
     }
 }

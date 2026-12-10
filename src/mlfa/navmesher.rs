@@ -106,7 +106,10 @@ fn shapes_to_polygons_with_holes<K: Clone>(
                 .map(|contour| {
                     contour
                         .into_iter()
-                        .map(|p| Vector2::new(p[0].clone(), p[1].clone()))
+                        .map(|p| Vector2 {
+                            x: p[0].clone(),
+                            y: p[1].clone(),
+                        })
                         .collect()
                 })
                 .collect()

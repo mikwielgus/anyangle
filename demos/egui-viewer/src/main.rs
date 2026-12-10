@@ -71,14 +71,23 @@ fn funnel_taut_points(
     let mut funnel = PortalFunnel::new_from_mesh_triangles(
         layer_mesh,
         faces,
-        Vector2::new(origin[0], origin[1]),
-        Vector2::new(destination[0], destination[1]),
+        Vector2 {
+            x: origin[0],
+            y: origin[1],
+        },
+        Vector2 {
+            x: destination[0],
+            y: destination[1],
+        },
     );
 
     funnel
-        .run_to(Vector2::new(destination[0], destination[1]))
+        .run_to(Vector2 {
+            x: destination[0],
+            y: destination[1],
+        })
         .into_iter()
-        .map(|point| [point.x(), point.y()])
+        .map(|point| [point.x, point.y])
         .collect()
 }
 
@@ -117,9 +126,9 @@ fn locate_triangle(
 
         for (triangle_index, triangle) in layer.vertices().iter().enumerate() {
             let triangle = [
-                [triangle[0].x(), triangle[0].y()],
-                [triangle[1].x(), triangle[1].y()],
-                [triangle[2].x(), triangle[2].y()],
+                [triangle[0].x, triangle[0].y],
+                [triangle[1].x, triangle[1].y],
+                [triangle[2].x, triangle[2].y],
             ];
 
             if is_point_in_triangle(point, &triangle) {
@@ -509,9 +518,9 @@ impl ViewerApp {
                         })
                 };
                 let tri = [
-                    self.world_to_screen([verts[0].x(), verts[0].y()]),
-                    self.world_to_screen([verts[1].x(), verts[1].y()]),
-                    self.world_to_screen([verts[2].x(), verts[2].y()]),
+                    self.world_to_screen([verts[0].x, verts[0].y]),
+                    self.world_to_screen([verts[1].x, verts[1].y]),
+                    self.world_to_screen([verts[2].x, verts[2].y]),
                 ];
                 let (fill_a, stroke) = if is_on_path {
                     let corridor_alpha = if dim_scene { 55 } else { 90 };
