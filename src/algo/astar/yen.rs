@@ -6,6 +6,7 @@ use core::cmp::Reverse;
 use core::ops::ControlFlow;
 
 use alloc::collections::{BTreeSet, BinaryHeap};
+use alloc::vec::Vec;
 use numlike::alg::{AddTomagmaKit, RingKit};
 use numlike::fns::Sqrt;
 
