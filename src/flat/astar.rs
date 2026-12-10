@@ -33,8 +33,8 @@ pub struct Endpoint<T> {
 
 /// The data for each step from source to sink with explicit layer transitions
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FunnelEntry<V> {
-    Point(Node<V>),
+pub enum FunnelEntry<F, V> {
+    Point(Node<V>, Vec<F>),
     LayerTransition(LayerId, LayerId),
 }
 
@@ -68,7 +68,10 @@ where
         intermed_end: Option<&Node<T::FaceId>>,
         // the final triangle
         end: &Node<T::FaceId>,
-    ) -> (Vec<FunnelEntry<T::VertexId>>, Vec<Node<T::FaceId>>) {
+    ) -> (
+        Vec<FunnelEntry<T::FaceId, T::VertexId>>,
+        Vec<Node<T::FaceId>>,
+    ) {
         let end_face = end.fixed;
         let end = Node {
             fixed: BestPathKey::Face(end.fixed),
@@ -110,14 +113,14 @@ where
                 self.mesh.vertex_position(start.fixed),
                 start,
             ));
-        let mut ret = Vec::<FunnelEntry<T::VertexId>>::new();
+        let mut ret = Vec::<FunnelEntry<T::FaceId, T::VertexId>>::new();
 
         if start.layer != best_path.first().unwrap().layer {
             // illegal move
             return (Vec::new(), Vec::new());
         }
 
-        ret.push(FunnelEntry::Point(funnel.apex.1));
+        ret.push(FunnelEntry::Point(funnel.apex.1, Vec::new()));
 
         let best_path = best_path
             .into_iter()
@@ -165,7 +168,7 @@ where
         ret.extend(
             funnel
                 .with_epsilon(self.epsilon.clone())
-                .map(|(_, node, _)| FunnelEntry::Point(node)),
+                .map(|(_, node, faces)| FunnelEntry::Point(node, faces)),
         );
 
         let final_measure_point = &funnel.apex;
@@ -198,14 +201,19 @@ where
                     .fold(Score::zero(), |length: Score, [from, to]| {
                         length + self.point_distance(from, to)
                     });
-                (length, final_stretch, final_end_pos.1)
+                (
+                    length,
+                    final_stretch,
+                    final_funnel.all_inner_faces(),
+                    final_end_pos.1,
+                )
             })
             .collect();
-        choices.sort_by_key(|(k, _, _)| k.clone());
-        let &(_, ref final_stretch, mut final_end) = choices.first().unwrap();
-        for (_, new_apex, _) in final_stretch {
+        choices.sort_by_key(|(k, _, _, _)| k.clone());
+        let &(_, ref final_stretch, ref remaining_faces, mut final_end) = choices.first().unwrap();
+        for (_, new_apex, faces) in final_stretch {
             final_end.layer = new_apex.layer;
-            ret.push(FunnelEntry::Point(*new_apex));
+            ret.push(FunnelEntry::Point(*new_apex, faces.clone()));
         }
         if !self.final_end.layers.is_on_layer(final_end.layer) {
             let mut current_layer = final_end.layer;
@@ -236,7 +244,7 @@ where
             }
             final_end.layer = current_layer;
         }
-        ret.push(FunnelEntry::Point(final_end));
+        ret.push(FunnelEntry::Point(final_end, remaining_faces.clone()));
         (ret, best_path)
     }
 
@@ -252,7 +260,11 @@ where
         intermed_end: Option<&Node<T::FaceId>>,
         // the final triangle
         end: &Node<T::FaceId>,
-    ) -> Option<(Score, Vec<FunnelEntry<T::VertexId>>, Vec<Node<T::FaceId>>)> {
+    ) -> Option<(
+        Score,
+        Vec<FunnelEntry<T::FaceId, T::VertexId>>,
+        Vec<Node<T::FaceId>>,
+    )> {
         let (funneled, best_path) = self.funnel(best_paths, intermed_end, end);
 
         if funneled.is_empty() {
@@ -268,7 +280,7 @@ where
                     score = score.clone() + self.layer_transition_penality.clone();
                     None
                 }
-                FunnelEntry::Point(new_apex) => Some(new_apex),
+                FunnelEntry::Point(new_apex, _) => Some(new_apex),
             })
             .collect();
 
@@ -293,7 +305,7 @@ pub struct Astar<'a, T: Topo2DComplex, Score, Pnf> {
 #[derive(Clone, Debug)]
 pub enum Output<T: Topo2DComplex, Score> {
     /// A successful A* result
-    Result(Vec<FunnelEntry<T::VertexId>>),
+    Result(Vec<FunnelEntry<T::FaceId, T::VertexId>>),
 
     IntermediateStep(Node<T::FaceId>, Vec<(Node<T::FaceId>, Score)>),
 }

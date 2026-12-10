@@ -37,7 +37,7 @@ pub struct SimpleFunnelWithEpsilon<'a, K: AbsDiffEq, F = (), D = ()> {
 impl<K, F, D> SimpleFunnel<K, F, D>
 where
     K: AbsDiffEq + Clone,
-    F: Clone,
+    F: Clone + PartialEq,
     D: Clone,
 {
     pub fn new(apex: ([K; 2], D)) -> Self {
@@ -63,6 +63,26 @@ where
     #[inline]
     pub fn push(&mut self, portal: [([K; 2], D); 2], faces: [F; 2]) {
         self.past_portals.push((portal, faces));
+    }
+
+    pub fn all_inner_faces(&self) -> Vec<F> {
+        let mut prev_faces = None::<[F; 2]>;
+        let mut encountered_faces = Vec::new();
+
+        for (_, cur_faces) in &self.past_portals {
+            if let Some(prev_faces) = prev_faces.take() {
+                // get overlap between prev_faces and cur_faces
+                if prev_faces[0] == cur_faces[0] || prev_faces[0] == cur_faces[1] {
+                    encountered_faces.push(prev_faces[0].clone());
+                }
+                if prev_faces[1] == cur_faces[0] || prev_faces[1] == cur_faces[1] {
+                    encountered_faces.push(prev_faces[1].clone());
+                }
+            }
+            prev_faces = Some(cur_faces.clone());
+        }
+
+        encountered_faces
     }
 }
 

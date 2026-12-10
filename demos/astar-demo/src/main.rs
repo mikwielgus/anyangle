@@ -266,9 +266,9 @@ async fn main() {
                         for i in &res {
                             print!("  - ");
                             match i {
-                                FunnelEntry::Point(Node { fixed, layer }) => {
+                                FunnelEntry::Point(Node { fixed, layer }, faces) => {
                                     println!(
-                                        "point {:?} on layer {layer:?}",
+                                        "point {:?} on layer {layer:?} using faces {faces:?}",
                                         navmesh.vertex_position(*fixed)
                                     );
                                 }
@@ -325,7 +325,8 @@ async fn main() {
                     FunnelEntry::LayerTransition(_, _) => {
                         encountered_layer_transition = true;
                     }
-                    FunnelEntry::Point(pt) => {
+                    FunnelEntry::Point(pt, _) => {
+                        // TODO: decode face set to poly_area to pass to dgtc renderer
                         if let Some(last_pt) = last_point {
                             let points = [last_pt.fixed, pt.fixed]
                                 .map(|fixed| navmesh.vertices()[fixed as usize]);
