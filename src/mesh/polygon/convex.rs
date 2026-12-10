@@ -14,7 +14,7 @@ use numlike::alg::FieldKit;
 use numlike::convert::CastInto;
 use numlike::types::Vector2;
 
-use crate::mesh::traits::{FaceCentroid, FaceContour, Faced};
+use crate::mesh::traits::{FaceCentroid, FaceContour, Faced, NodePosition, Noded};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct ConvexPolygonId(NonMaxUsize);
@@ -88,6 +88,21 @@ where
                     .collect()
             })
             .collect()
+    }
+}
+
+impl<K> Noded for ConvexPolygonization<K> {
+    type NodeId = ConvexPolygonId;
+}
+
+impl<K: FieldKit> NodePosition for ConvexPolygonization<K>
+where
+    usize: CastInto<K>,
+{
+    type Position = Vector2<K>;
+
+    fn node_position(&self, node: &ConvexPolygonId) -> Vector2<K> {
+        self.face_centroid(node)
     }
 }
 

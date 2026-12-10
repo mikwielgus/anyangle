@@ -2,6 +2,20 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
+pub trait Noded {
+    type NodeId;
+}
+
+pub trait NodeNeighbors: Noded {
+    fn node_neighbors(&self, node: &Self::NodeId) -> impl Iterator<Item = Self::NodeId> + '_;
+}
+
+pub trait NodePosition: Noded {
+    type Position;
+
+    fn node_position(&self, node: &Self::NodeId) -> Self::Position;
+}
+
 pub trait Faced {
     type FaceId;
 }

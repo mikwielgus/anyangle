@@ -17,7 +17,7 @@ use numlike::types::Vector2;
 
 use crate::mesh::traits::{
     FaceAdjacents, FaceAdjacentsArrayOfOptions, FaceCentroid, FaceContour, FaceContourArray, Faced,
-    FacesSharedVerticesConstN, Layered,
+    FacesSharedVerticesConstN, Layered, NodeNeighbors, NodePosition, Noded,
 };
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -107,6 +107,18 @@ where
     }
 }
 
+impl<K> Noded for DelaunayTriangulation<K> {
+    type NodeId = DelaunayTriangleId;
+}
+
+impl<K: FieldKit> NodePosition for DelaunayTriangulation<K> {
+    type Position = Vector2<K>;
+
+    fn node_position(&self, node: &DelaunayTriangleId) -> Vector2<K> {
+        self.face_centroid(node)
+    }
+}
+
 impl<K> Faced for DelaunayTriangulation<K> {
     type FaceId = DelaunayTriangleId;
 }
@@ -187,6 +199,27 @@ where
                 })
             })
             .collect()
+    }
+}
+
+impl<K> Noded for DelaunayMesh<K> {
+    type NodeId = DelaunayTriangleId;
+}
+
+impl<K> NodeNeighbors for DelaunayMesh<K> {
+    fn node_neighbors(
+        &self,
+        node: &DelaunayTriangleId,
+    ) -> impl Iterator<Item = DelaunayTriangleId> + '_ {
+        self.face_adjacents(node)
+    }
+}
+
+impl<K: FieldKit> NodePosition for DelaunayMesh<K> {
+    type Position = Vector2<K>;
+
+    fn node_position(&self, node: &DelaunayTriangleId) -> Vector2<K> {
+        self.face_centroid(node)
     }
 }
 
