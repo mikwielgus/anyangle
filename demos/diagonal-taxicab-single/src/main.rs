@@ -44,12 +44,7 @@ fn main() {
     let start_point = parse_grid_point(&matches.get_one::<String>("FROM").unwrap());
     let end_point = parse_grid_point(&matches.get_one::<String>("TO").unwrap());
 
-    let steps = math_dgtc::plot_line_by_bresenham(
-        start_point[0],
-        start_point[1],
-        end_point[0],
-        end_point[1],
-    );
+    let steps = math_dgtc::plot_line_by_bresenham([start_point, end_point]);
 
     println!(r#"<?xml version="1.0" encoding="UTF-8"?>"#);
     println!(r#"<svg xmlns="http://www.w3.org/2000/svg">"#);

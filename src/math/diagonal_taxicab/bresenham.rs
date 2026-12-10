@@ -81,12 +81,7 @@ where
     ret
 }
 
-pub fn plot_line_by_bresenham<Scalar>(
-    x0: Scalar,
-    y0: Scalar,
-    x1: Scalar,
-    y1: Scalar,
-) -> Vec<[Scalar; 2]>
+pub fn plot_line_by_bresenham<Scalar>([[x0, y0], [x1, y1]]: [[Scalar; 2]; 2]) -> Vec<[Scalar; 2]>
 where
     Scalar: Abs<Output = Scalar> + ToringKit + TryInto<isize> + ops::AddAssign,
     <Scalar as TryInto<isize>>::Error: fmt::Debug,
@@ -119,7 +114,7 @@ mod tests {
     #[test]
     fn simple00() {
         assert_eq!(
-            plbbh::<i8>(0, 0, 5, 10),
+            plbbh::<i8>([[0, 0], [5, 10]]),
             vec![
                 [0, 0],
                 [0, 1],
@@ -139,7 +134,7 @@ mod tests {
     #[test]
     fn simple00long() {
         assert_eq!(
-            plbbh::<i8>(0, 0, 5, 20),
+            plbbh::<i8>([[0, 0], [5, 20]]),
             vec![
                 [0, 0],
                 [0, 2],
@@ -160,7 +155,7 @@ mod tests {
     #[test]
     fn simple01() {
         assert_eq!(
-            plbbh::<i8>(0, 0, -5, 10),
+            plbbh::<i8>([[0, 0], [-5, 10]]),
             vec![
                 [0, 0],
                 [0, 1],
@@ -180,7 +175,7 @@ mod tests {
     #[test]
     fn simple02() {
         assert_eq!(
-            plbbh::<i8>(0, 0, 5, -10),
+            plbbh::<i8>([[0, 0], [5, -10]]),
             vec![
                 [5, -10],
                 [5, -9],
@@ -200,7 +195,7 @@ mod tests {
     #[test]
     fn simple04() {
         assert_eq!(
-            plbbh::<i8>(0, 0, -5, -10),
+            plbbh::<i8>([[0, 0], [-5, -10]]),
             vec![
                 [-5, -10],
                 [-5, -9],
