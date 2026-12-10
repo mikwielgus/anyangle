@@ -11,6 +11,9 @@ use core::{
 use numlike::elem::{AssocConstZero, FnOne, FnZero, IsZero};
 use numlike::fns::Abs;
 
+mod bresenham;
+pub use bresenham::plot_line_by_bresenham;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CurrentMode {
     AlongAxis,
