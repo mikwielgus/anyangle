@@ -3,13 +3,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use core::cmp::Reverse;
-use core::ops::ControlFlow;
+use core::ops::{ControlFlow, Sub};
 
 use alloc::collections::{BTreeSet, BinaryHeap};
 use alloc::vec::Vec;
-use numlike::alg::{AddTomagmaKit, RingKit};
-use numlike::fns::Sqrt;
-use numlike::types::Vector2;
+use numlike::alg::AddTomagmaKit;
+use numlike::fns::Mag;
 
 use crate::algo::astar::StraightlineAstar;
 use crate::mesh::traits::{FaceAdjacents, FaceCentroid};
@@ -43,10 +42,10 @@ where
         }
     }
 
-    pub fn run_path<M, K>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, Vec<FaceId>>
+    pub fn run_path<M, V>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, Vec<FaceId>>
     where
-        K: RingKit + Sqrt<Output = D>,
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        V: Clone + Sub<Output = V> + Mag<Output = D>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         // Reached the amount of paths requested. Algorithm finishes successfully..
         if self.shortest_paths.len() >= self.max_paths {
@@ -56,7 +55,8 @@ where
         // No path has been found yet. So the algorithm is stepping for the first time.
         if self.shortest_paths.is_empty() {
             // TODO?: A* could be stepped too.
-            let mut astar = StraightlineAstar::new(mesh, self.start.clone(), self.goal.clone());
+            let mut astar =
+                StraightlineAstar::<FaceId, V, D>::new(mesh, self.start.clone(), self.goal.clone());
 
             if astar.run(mesh).is_none() {
                 return ControlFlow::Break(None);
@@ -84,10 +84,10 @@ where
         ControlFlow::Continue(new_best_path)
     }
 
-    fn make_candidates<M, K>(&mut self, mesh: &M, base_path: &[FaceId])
+    fn make_candidates<M, V>(&mut self, mesh: &M, base_path: &[FaceId])
     where
-        K: RingKit + Sqrt<Output = D>,
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        V: Clone + Sub<Output = V> + Mag<Output = D>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         // A path with only two nodes has nothing to deviate from, so return
         // immediately.
@@ -153,11 +153,10 @@ where
         }
     }
 
-    fn path_cost<M, K>(mesh: &M, path: &[FaceId]) -> D
+    fn path_cost<M, V>(mesh: &M, path: &[FaceId]) -> D
     where
-        K: RingKit + Sqrt<Output = D>,
-        D: AddTomagmaKit,
-        M: FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        V: Clone + Sub<Output = V> + Mag<Output = D>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         let mut cost = D::default();
 

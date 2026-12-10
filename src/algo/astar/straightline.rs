@@ -2,41 +2,40 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use core::ops::ControlFlow;
+use core::ops::{ControlFlow, Sub};
 
 use alloc::vec::Vec;
-use numlike::alg::{AddTomagmaKit, RingKit};
-use numlike::fns::Sqrt;
-use numlike::types::Vector2;
+use numlike::alg::AddTomagmaKit;
+use numlike::fns::Mag;
 
 use crate::algo::astar::GraphAstar;
 use crate::mesh::traits::{FaceAdjacents, FaceCentroid};
 
 #[derive(Clone, Debug)]
-pub struct StraightlineAstar<FaceId, K, D> {
+pub struct StraightlineAstar<FaceId, V, D> {
     astar: GraphAstar<FaceId, D>,
     // TODO: this should actually be able to run fine in 3D as well, so it
     // should be parametrized over the vector, not the scalar.
-    goal: Vector2<K>,
+    goal: V,
 }
 
-impl<FaceId, K, D> StraightlineAstar<FaceId, K, D>
+impl<FaceId, V, D> StraightlineAstar<FaceId, V, D>
 where
     FaceId: Clone + Ord,
-    K: RingKit + Sqrt<Output = D>,
+    V: Clone + Sub<Output = V> + Mag<Output = D>,
     D: AddTomagmaKit,
 {
     pub fn astar(&self) -> &GraphAstar<FaceId, D> {
         &self.astar
     }
 
-    pub fn goal(&self) -> &Vector2<K> {
+    pub fn goal(&self) -> &V {
         &self.goal
     }
 
     pub fn new<M>(mesh: &M, start: FaceId, goal: FaceId) -> Self
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         Self {
             astar: GraphAstar::new(start, goal.clone()),
@@ -46,7 +45,7 @@ where
 
     pub fn step<M>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, FaceId>
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         self.step_filtered(mesh, |_, _| true)
     }
@@ -57,7 +56,7 @@ where
         filter: impl Fn(&FaceId, &FaceId) -> bool,
     ) -> ControlFlow<Option<&mut Self>, FaceId>
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         let curr = self.astar.curr_graph_node().clone();
         let new_nodes = self.adjacents_filtered(mesh, &curr, filter);
@@ -71,7 +70,7 @@ where
 
     pub fn run<M>(&mut self, mesh: &M) -> Option<&mut Self>
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         self.run_filtered(mesh, |_, _| true)
     }
@@ -82,7 +81,7 @@ where
         filter: impl Fn(&FaceId, &FaceId) -> bool,
     ) -> Option<&mut Self>
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         loop {
             match self.step_filtered(mesh, &filter) {
@@ -99,7 +98,7 @@ where
         mut shall_continue: impl FnMut() -> bool,
     ) -> ControlFlow<Option<&mut Self>>
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         while shall_continue() {
             match self.step(mesh) {
@@ -119,7 +118,7 @@ where
         timeout: std::time::Duration,
     ) -> ControlFlow<Option<&mut Self>>
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         let start_time = std::time::Instant::now();
 
@@ -140,7 +139,7 @@ where
         filter: impl Fn(&FaceId, &FaceId) -> bool,
     ) -> Vec<(D, D, FaceId)>
     where
-        M: FaceAdjacents + FaceCentroid<Vector2<K>, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
     {
         let curr_centroid = mesh.face_centroid(curr);
         let mut new_nodes = Vec::new();
