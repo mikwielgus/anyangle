@@ -35,7 +35,7 @@ approx = ">= 0.4.0, < 0.8.0"
 bit-set.workspace = true
 i_triangle.workspace = true
 nonany = "0.3"
-numlike = { version = "0.10", default-features = false, features = ["libm"] }
+numlike = { version = "0.11", default-features = false, features = ["libm"] }
 polygon_unionfind.workspace = true
 rstared.workspace = true
 serde = { workspace = true, optional = true }
