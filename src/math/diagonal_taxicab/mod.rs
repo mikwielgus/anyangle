@@ -129,6 +129,10 @@ where
         // determinant of dgtc2normal
         let det = mget(0, 0) * mget(1, 1) - mget(0, 1) * mget(1, 0);
 
+        // MATH CORRECTNESS: note that `abs(det) = 1` and thus `(det)^(-1) = det`,
+        //   one of the following summands is always zero,
+        //   and the other one is either 1 or -1.
+        //   Therefore it doesn't matter if we multiply or divide by `det`.
         let normal2dgtc = [
             [mget(1, 1), -mget(0, 1)].map(|i| i * det.clone()),
             [-mget(1, 0), mget(0, 0)].map(|i| i * det.clone()),
