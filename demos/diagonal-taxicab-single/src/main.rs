@@ -41,8 +41,8 @@ fn main() {
         .get_matches();
 
     let scale = matches.get_one::<Scalar>("scale").cloned().unwrap_or(1);
-    let start_point = parse_grid_point(&matches.get_one::<String>("FROM").unwrap());
-    let end_point = parse_grid_point(&matches.get_one::<String>("TO").unwrap());
+    let start_point = parse_grid_point(matches.get_one::<String>("FROM").unwrap());
+    let end_point = parse_grid_point(matches.get_one::<String>("TO").unwrap());
 
     let steps = math_dgtc::plot_line_by_bresenham([start_point, end_point]);
 

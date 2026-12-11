@@ -268,7 +268,7 @@ struct ViewerApp {
 
 impl ViewerApp {
     fn new() -> Self {
-        let boundary = vec![[0_i32, 0], [1200, 0], [1100, 900], [600, 1000], [80, 820]];
+        let boundary = [[0_i32, 0], [1200, 0], [1100, 900], [600, 1000], [80, 820]];
         let parallel_inflations = [20_i32];
         let rail_offsets = [5_i32];
 
@@ -359,8 +359,8 @@ impl ViewerApp {
             }
         }
 
-        let goal_face = search.astar().goal().clone();
-        let faces = search.reconstruct_path_to(&goal_face);
+        let goal_face = search.astar().goal();
+        let faces = search.reconstruct_path_to(goal_face);
         let taut_path = funnel_taut_points(layer_mesh, &faces, origin, destination);
 
         self.yen_path_variants = None;
