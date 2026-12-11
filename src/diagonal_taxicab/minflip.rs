@@ -33,6 +33,7 @@ where
 
     let [[pt_startx, pt_starty], [pt_endx, pt_endy]] = [*start_point, *end_point];
     let dgtc_polygon_data = PolygonData::new([pt_endx - pt_startx, pt_endy - pt_starty])?;
+    let coord_trm = dgtc_polygon_data.directions().coord_transform_matrices();
     let norm = dgtc_polygon_data.norm();
 
     let mut intersections = None;
@@ -40,10 +41,10 @@ where
         let dgtc_polygon: Vec<_> = dgtc_polygon_data
             .polygon()
             .iter()
-            .map(|i| [i[0] + pt_startx, i[1] + pt_starty].into())
+            .map(|i| coord_trm.normal2dgtc(&[i[0] + pt_startx, i[1] + pt_starty]).into())
             .collect();
         let mut overlay = PredicateOverlay::new(dgtc_polygon.len() + poly_area.len());
-        let poly_area: Vec<_> = poly_area.iter().map(|i| (*i).into()).collect();
+        let poly_area: Vec<_> = poly_area.iter().map(|i| coord_trm.normal2dgtc(i).into()).collect();
         overlay.add_contour(&poly_area, ShapeType::Clip);
         overlay.add_contour(&dgtc_polygon, ShapeType::Subject);
 
@@ -59,17 +60,18 @@ where
         //intersections.push(dgtc_polygon);
     }
     let intersections = intersections;
-    let dgtc_directions = dgtc_polygon_data.directions();
 
-    let mut points: Vec<[Scalar; 2]> = vec![*start_point];
-    let mut last_point = *start_point;
+    let start_point = coord_trm.normal2dgtc(start_point);
+    //let end_point = coord_trm.normal2dgtc(end_point);
+    let mut points: Vec<[Scalar; 2]> = vec![start_point];
+    let mut last_point = start_point;
     let mut norm = *norm;
 
     while !norm.is_zero() {
         let try_mode = |mode: CurrentMode| {
             let mut new_point = last_point;
-            new_point[0] += dgtc_directions[mode][0];
-            new_point[1] += dgtc_directions[mode][1];
+            let mode_idx: usize = mode_to_dgtc_axis(mode).into();
+            new_point[mode_idx] += Scalar::one();
             if !norm[mode].is_zero() && check_contained_in_all(new_point, &intersections) {
                 Some((norm - Norm::unit_towards(mode), new_point))
             } else {
@@ -99,6 +101,10 @@ where
         }
     }
     points.push(last_point);
+
+    for i in &mut points {
+        *i = coord_trm.dgtc2normal(i);
+    }
 
     Some((points, mode))
 }

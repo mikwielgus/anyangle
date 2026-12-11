@@ -143,6 +143,15 @@ where
         let mget = |a: &[Scalar; 2]| a[0].clone() * pt[0].clone() + a[1].clone() * pt[1].clone();
         [mget(&self.dgtc2normal[0]), mget(&self.dgtc2normal[1])]
     }
+
+}
+
+#[inline]
+pub fn mode_to_dgtc_axis(mode: CurrentMode) -> u8 {
+    match mode {
+        CurrentMode::AlongAxis => 0,
+        CurrentMode::Diagonal => 1,
+    }
 }
 
 impl<Scalar> PolygonData<Scalar>
