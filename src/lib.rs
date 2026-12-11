@@ -8,6 +8,7 @@
 extern crate alloc;
 
 pub mod algo;
+pub mod diagonal_taxicab;
 pub mod flat;
 mod layer;
 pub mod math;

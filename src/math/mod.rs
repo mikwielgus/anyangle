@@ -8,8 +8,6 @@ use core::{
     ops::{Mul, Sub},
 };
 
-pub mod diagonal_taxicab;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RotationSense {
     Counterclockwise,

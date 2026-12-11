@@ -8,13 +8,9 @@ use alloc::{vec, vec::Vec};
 use i_triangle::i_overlay::core::{
     integer::OverlayInt, overlay::ShapeType, relate::PredicateOverlay,
 };
+use numlike::{alg::ToringKit, elem::IsZero, fns::Abs};
 
-use numlike::alg::ToringKit;
-use numlike::elem::IsZero;
-use numlike::fns::Abs;
-
-use super::check_contained_in_all;
-use crate::math::diagonal_taxicab::*;
+use super::*;
 
 /// Rendering a diagonal taxicab route by minimizing flipping of path direction along the way.
 /// It is recommended to nest this in a [`render_subdivide`](super::render_subdivide) invocation.

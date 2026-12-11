@@ -4,15 +4,19 @@
 //! Diagonal taxicab rendering via subdivision
 
 use alloc::{vec, vec::Vec};
-use core::iter;
-use core::ops::{AddAssign, Div};
+use core::{
+    iter,
+    ops::{AddAssign, Div},
+};
 
 use i_triangle::i_overlay::core::integer::OverlayInt;
-use numlike::alg::ToringKit;
-use numlike::elem::IsZero;
-use numlike::fns::{Abs, Gcd};
+use numlike::{
+    alg::ToringKit,
+    elem::IsZero,
+    fns::{Abs, Gcd},
+};
 
-use crate::math::diagonal_taxicab::*;
+use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SubdivideError<S, G> {

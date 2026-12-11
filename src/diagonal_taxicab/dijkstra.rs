@@ -10,14 +10,13 @@ use core::ops::Add;
 use i_triangle::i_overlay::core::{
     integer::OverlayInt, overlay::ShapeType, relate::PredicateOverlay,
 };
+use numlike::{
+    alg::ToringKit,
+    fns::{Abs, Pow},
+};
 
-use numlike::alg::ToringKit;
-use numlike::fns::{Abs, Pow};
-
+use super::*;
 use crate::algo::best_paths::{BestPaths, Entry};
-use crate::math::diagonal_taxicab::*;
-
-use super::check_contained_in_all;
 
 pub fn penalty_dist_line_segment<Scalar, Amp>(
     line: &[[Scalar; 2]; 2],

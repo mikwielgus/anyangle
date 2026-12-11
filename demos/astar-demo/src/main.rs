@@ -3,12 +3,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use anyangle::{
-    algo::diagonal_taxicab as alg_dgtc,
+    diagonal_taxicab as dgtc,
     flat::{
         FrozenTesselation, GetLayerIds, LayerIds, Tesselation, Topo2DComplex,
         astar::{Endpoint, FunnelEntry, Node, astar},
     },
-    math::diagonal_taxicab::{self as math_dgtc, Norm as DiagonalTaxicabNorm},
 };
 
 use core::ops::ControlFlow;
@@ -80,15 +79,15 @@ enum Norm {
 }
 
 impl Norm {
-    fn fun(&self) -> fn(&[Scalar; 2]) -> DiagonalTaxicabNorm<Scalar> {
+    fn fun(&self) -> fn(&[Scalar; 2]) -> dgtc::Norm<Scalar> {
         match self {
-            Norm::Euclidean => |pt| DiagonalTaxicabNorm {
+            Norm::Euclidean => |pt| dgtc::Norm {
                 // TODO: make this exact
                 along_axis: (pt[0] * pt[0] + pt[1] * pt[1]).isqrt(),
                 diagonal: 0,
             },
             Norm::DiagonalTaxicab => {
-                |pt| DiagonalTaxicabNorm::new(*pt).expect("values should always be in range")
+                |pt| dgtc::Norm::new(*pt).expect("values should always be in range")
             }
         }
     }
@@ -247,7 +246,7 @@ async fn main() {
         endpoints[0].clone(),
         endpoints[1].clone(),
         0,
-        DiagonalTaxicabNorm {
+        dgtc::Norm {
             along_axis: demo.layer_transition_penality,
             diagonal: 0,
         },
@@ -337,8 +336,8 @@ async fn main() {
                             };
 
                             // this is inefficient, but better than nothing.
-                            let mut mode = math_dgtc::CurrentMode::AlongAxis;
-                            let lines = alg_dgtc::render_subdivide::<
+                            let mut mode = dgtc::CurrentMode::AlongAxis;
+                            let lines = dgtc::render_subdivide::<
                                 _,
                                 _,
                                 core::convert::Infallible,
@@ -352,7 +351,7 @@ async fn main() {
                                 |(), endpoints| {
                                     // TODO: area restriction to faces
                                     let (mut path, new_mode) =
-                                        alg_dgtc::render_by_minflip(None, endpoints, mode).unwrap();
+                                        dgtc::render_by_minflip(None, endpoints, mode).unwrap();
                                     mode = new_mode;
                                     path.pop();
                                     path
@@ -360,11 +359,11 @@ async fn main() {
                             )
                             .unwrap();
                             let lines = match lines {
-                                alg_dgtc::SubdivideData::SinglePoint(_) => vec![],
-                                alg_dgtc::SubdivideData::Aligned(pts) => {
+                                dgtc::SubdivideData::SinglePoint(_) => vec![],
+                                dgtc::SubdivideData::Aligned(pts) => {
                                     pts.map(|pt| viewport.translate(&pt)).to_vec()
                                 }
-                                alg_dgtc::SubdivideData::Complex(cplx) => cplx
+                                dgtc::SubdivideData::Complex(cplx) => cplx
                                     .into_iter()
                                     .flatten()
                                     .chain(core::iter::once(points[1]))

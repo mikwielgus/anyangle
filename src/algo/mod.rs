@@ -4,5 +4,4 @@
 
 pub mod astar;
 pub mod best_paths;
-pub mod diagonal_taxicab;
 pub mod funnel;
