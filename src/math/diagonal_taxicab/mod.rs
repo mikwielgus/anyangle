@@ -109,6 +109,55 @@ pub struct Directions<Scalar> {
 
 impl_index_by_curmode!(Directions, Scalar, [Scalar; 2]);
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DirectionMatrices<Scalar> {
+    pub normal2dgtc: [[Scalar; 2]; 2],
+    pub dgtc2normal: [[Scalar; 2]; 2],
+}
+
+impl<Scalar> Directions<Scalar>
+where
+    Scalar: Clone + Mul<Output = Scalar> + Sub<Output = Scalar> + Neg<Output = Scalar>,
+{
+    /// Calculates the matrices for the diagonal-taxicab coordinate transform where
+    /// in the alternative coordiate system the relevant orignally-diagonal axis
+    /// is orthogonal to the originally-along-axis axis.
+    pub fn coord_transform_matrices(&self) -> DirectionMatrices<Scalar> {
+        let dgtc2normal = [self.along_axis.clone(), self.diagonal.clone()];
+        let mget = |a: u8, b: u8| dgtc2normal[a as usize][b as usize].clone();
+
+        // determinant of dgtc2normal
+        let det = mget(0, 0) * mget(1, 1) - mget(0, 1) * mget(1, 0);
+
+        let normal2dgtc = [
+            [mget(1, 1), -mget(0, 1)].map(|i| i * det.clone()),
+            [-mget(1, 0), mget(0, 0)].map(|i| i * det.clone()),
+        ];
+
+        DirectionMatrices {
+            normal2dgtc,
+            dgtc2normal,
+        }
+    }
+}
+
+impl<Scalar> DirectionMatrices<Scalar>
+where
+    Scalar: Clone + Add<Output = Scalar> + Mul<Output = Scalar>,
+{
+    /// Transform a coordinate from the euclidean coordinate system to the DGTC coordinate system
+    pub fn normal2dgtc(&self, pt: &[Scalar; 2]) -> [Scalar; 2] {
+        let mget = |a: &[Scalar; 2]| a[0].clone() * pt[0].clone() + a[1].clone() * pt[1].clone();
+        [mget(&self.normal2dgtc[0]), mget(&self.normal2dgtc[1])]
+    }
+
+    /// Transform a coordinate from the DGTC coordinate system to the euclidean coordinate system
+    pub fn dgtc2normal(&self, pt: &[Scalar; 2]) -> [Scalar; 2] {
+        let mget = |a: &[Scalar; 2]| a[0].clone() * pt[0].clone() + a[1].clone() * pt[1].clone();
+        [mget(&self.dgtc2normal[0]), mget(&self.dgtc2normal[1])]
+    }
+}
+
 impl<Scalar> PolygonData<Scalar>
 where
     Scalar: Clone
@@ -331,18 +380,77 @@ impl<Scalar: IsZero> IsZero for Norm<Scalar> {
 mod tests {
     use super::*;
 
+    impl<Scalar> DirectionMatrices<Scalar>
+    where
+        Scalar: Clone
+            + core::fmt::Debug
+            + PartialEq
+            + Add<Output = Scalar>
+            + Mul<Output = Scalar>
+            + FnOne
+            + FnZero,
+    {
+        fn validate(&self) {
+            let mget = |a: usize, b: usize| {
+                self.normal2dgtc[a][0].clone() * self.dgtc2normal[0][b].clone()
+                    + self.normal2dgtc[a][1].clone() * self.dgtc2normal[1][b].clone()
+            };
+            assert_eq!(mget(0, 0), Scalar::one());
+            assert_eq!(mget(0, 1), Scalar::zero());
+            assert_eq!(mget(1, 0), Scalar::zero());
+            assert_eq!(mget(1, 1), Scalar::one());
+
+            let mget2 = |a: usize, b: usize| {
+                self.normal2dgtc(&[
+                    self.dgtc2normal[0][b].clone(),
+                    self.dgtc2normal[1][b].clone(),
+                ])[a]
+                    .clone()
+            };
+            assert_eq!(mget2(0, 0), Scalar::one());
+            assert_eq!(mget2(0, 1), Scalar::zero());
+            assert_eq!(mget2(1, 0), Scalar::zero());
+            assert_eq!(mget2(1, 1), Scalar::one());
+
+            let mget_rev = |a: usize, b: usize| {
+                self.dgtc2normal[a][0].clone() * self.normal2dgtc[0][b].clone()
+                    + self.dgtc2normal[a][1].clone() * self.normal2dgtc[1][b].clone()
+            };
+            assert_eq!(mget_rev(0, 0), Scalar::one());
+            assert_eq!(mget_rev(0, 1), Scalar::zero());
+            assert_eq!(mget_rev(1, 0), Scalar::zero());
+            assert_eq!(mget_rev(1, 1), Scalar::one());
+
+            let mget2_rev = |a: usize, b: usize| {
+                self.dgtc2normal(&[
+                    self.normal2dgtc[0][b].clone(),
+                    self.normal2dgtc[1][b].clone(),
+                ])[a]
+                    .clone()
+            };
+            assert_eq!(mget2_rev(0, 0), Scalar::one());
+            assert_eq!(mget2_rev(0, 1), Scalar::zero());
+            assert_eq!(mget2_rev(1, 0), Scalar::zero());
+            assert_eq!(mget2_rev(1, 1), Scalar::one());
+        }
+    }
+
     /// Compute the diagonal-taxicab polygon corresponding to the line segment `x`
     fn polygon<Scalar>(x: [Scalar; 2]) -> Option<[[Scalar; 2]; 4]>
     where
         Scalar: Clone
             + Abs<Output = Scalar>
+            + FnOne
             + FnZero
             + PartialOrd
+            + Add<Output = Scalar>
             + Neg<Output = Scalar>
-            + Sub<Output = Scalar>,
+            + Sub<Output = Scalar>
+            + Mul<Output = Scalar>,
         Scalar: core::fmt::Debug,
     {
         let tmp = PolygonData::new(x.clone())?;
+        tmp.directions().coord_transform_matrices().validate();
         let ret = tmp.polygon();
         debug_assert_eq!(&ret[2], &x);
         Some(ret)
