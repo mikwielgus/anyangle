@@ -4,9 +4,13 @@
 
 use alloc::vec::Vec;
 
+use numlike::alg::FieldKit;
+use numlike::convert::CastFrom;
+use numlike::elem::FnZero;
+use numlike::types::Vector2;
 use polygon_unionfind::{BoolOps, Contours, Inflate, Laminate, PolygonId, Scalar};
 
-use crate::mesh::traits::{NodeNeighbors, Noded};
+use crate::mesh::traits::{NodeNeighbors, NodePosition, Noded};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct PolygonOnLayerId {
@@ -24,7 +28,7 @@ impl<K, P, L, T> Noded for Laminate<K, P, L, T> {
     type NodeId = LaminateNodeId;
 }
 
-impl<K: Scalar + Ord, P: Clone + Contours<K> + Inflate<K> + BoolOps<P>> NodeNeighbors
+impl<K: Scalar + Ord, P: BoolOps<P> + Clone + Contours<K> + Inflate<K>> NodeNeighbors
     for Laminate<K, P>
 {
     fn node_neighbors(&self, node: &LaminateNodeId) -> impl Iterator<Item = LaminateNodeId> + '_ {
@@ -74,5 +78,49 @@ impl<K: Scalar + Ord, P: Clone + Contours<K> + Inflate<K> + BoolOps<P>> NodeNeig
                 neighbors.into_iter()
             }
         }
+    }
+}
+
+impl<K: CastFrom<usize> + Scalar + FieldKit, P: BoolOps<P> + Clone + Contours<K> + Inflate<K>>
+    NodePosition for Laminate<K, P>
+{
+    type Position = Vector2<K>;
+
+    fn node_position(&self, node: &LaminateNodeId) -> Vector2<K> {
+        // Centroid calculation from polygon boundaries.
+        //
+        // TODO: Instead just assume all search graph edges have unit cost.
+        //
+        // Centroid is not a good solution here because the centroid is not
+        // guaranteed to be inside the polygon. Pole of inaccesibility could
+        // work, but is more expensive to calculate and is not guaranteed to be
+        // easily visible.
+
+        let polygon = match node {
+            LaminateNodeId::LaminaPolygon(PolygonOnLayerId { lamina, polygon }) => self.laminas()
+                // XXX: This is sooo long. Would be good to shorten this somehow.
+                [*lamina]
+                .main()
+                .sidings()
+                .last()
+                .expect("no lamina sidings")
+                .minuend()
+                .polygons()
+                .get(polygon.index())
+                .expect("lamina polygon not found under given index"),
+            LaminateNodeId::Interpolygon(PolygonOnLayerId { lamina, polygon }) => self
+                .interlaminas()[*lamina]
+                .main()
+                .polygons()
+                .get(polygon.index())
+                .expect("interlamina polygon not found under given index"),
+        };
+        let vertex_count = CastFrom::cast_from(polygon.exterior().len());
+
+        polygon
+            .exterior()
+            .iter()
+            .fold(Vector2::zero(), |acc, vertex| acc + vertex.clone().into())
+            / vertex_count
     }
 }
