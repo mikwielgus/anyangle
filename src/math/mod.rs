@@ -1,5 +1,4 @@
 // SPDX-FileCopyrightText: 2026 anyangle contributors
-// SPDX-FileCopyrightText: 2025 Topola contributors
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
@@ -7,6 +6,9 @@ use core::{
     cmp::PartialOrd,
     ops::{Mul, Sub},
 };
+
+use numlike::types::Vector2;
+use polygon_unionfind::{Contours, Scalar};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RotationSense {
@@ -122,3 +124,25 @@ macro_rules! integer_impl {
 }
 
 integer_impl!(i8, u8, i16, u16, i32, u32, i64, u64);
+
+pub fn closest_exterior_vertex_pair<K: Scalar + Clone + PartialOrd, P: Contours<K>>(
+    lhs: &P,
+    rhs: &P,
+) -> Option<(Vector2<K>, Vector2<K>)> {
+    let mut best: Option<(Vector2<K>, Vector2<K>, K)> = None;
+
+    // Note that we look on exterior contours only.
+    for lhs_vertex in lhs.contours().next().expect("polygon has no contours") {
+        for rhs_vertex in rhs.contours().next().expect("polygon has no contours") {
+            let distance_squared = (rhs_vertex.clone() - lhs_vertex.clone()).sqr_mag();
+
+            if best.clone().is_none_or(|(_, _, best_distance_squared)| {
+                distance_squared < best_distance_squared.clone()
+            }) {
+                best = Some((lhs_vertex.clone(), rhs_vertex.clone(), distance_squared));
+            }
+        }
+    }
+
+    best.map(|(lhs_vertex, rhs_vertex, _)| (lhs_vertex, rhs_vertex))
+}
