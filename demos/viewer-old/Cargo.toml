@@ -10,3 +10,4 @@ edition = "2024"
 [dependencies]
 anyangle = { path = "../.." }
 macroquad = "0.4"
+numlike = { version = "0.11", default-features = false, features = ["libm"] }

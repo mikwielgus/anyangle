@@ -120,7 +120,7 @@ impl<K: CastFrom<usize> + Scalar + FieldKit, P: BoolOps<P> + Clone + Contours<K>
         polygon
             .exterior()
             .iter()
-            .fold(Vector2::zero(), |acc, vertex| acc + vertex.clone().into())
+            .fold(Vector2::zero(), |acc, vertex| acc + vertex.clone())
             / vertex_count
     }
 }

@@ -55,7 +55,13 @@ where
         let row_count = parallel_inflations.len() + 1;
 
         let boundary = PolygonWithData {
-            exterior: boundary.into_iter().collect(),
+            exterior: boundary
+                .into_iter()
+                .map(|p| Vector2 {
+                    x: p[0].clone(),
+                    y: p[1].clone(),
+                })
+                .collect(),
             interiors: Vec::new(),
             data: D::default(),
         };
@@ -71,7 +77,7 @@ where
             .map(|row| {
                 MultilayerDelaunayMesh::from_layers(
                     shapes_per_layer(&laminate, row, 0)
-                        .map(|shapes| DelaunayMesh::new(shapes_to_polygons_with_holes(shapes)))
+                        .map(DelaunayMesh::new)
                         .collect(),
                 )
             })
@@ -88,40 +94,17 @@ where
         let lamina = &self.laminate.laminas()[usize::from(layer)];
 
         for (row, navmesh) in self.navmeshes.iter_mut().enumerate() {
-            *navmesh.layer_mut(DelaunayLayerId::new(usize::from(layer))) = DelaunayMesh::new(
-                shapes_to_polygons_with_holes(shapes_for_lamina(lamina, row, 0)),
-            );
+            *navmesh.layer_mut(DelaunayLayerId::new(usize::from(layer))) =
+                DelaunayMesh::new(shapes_for_lamina(lamina, row, 0));
         }
     }
-}
-
-fn shapes_to_polygons_with_holes<K: Clone>(
-    shapes: Vec<Vec<Vec<[K; 2]>>>,
-) -> Vec<Vec<Vec<Vector2<K>>>> {
-    shapes
-        .into_iter()
-        .map(|shape| {
-            shape
-                .into_iter()
-                .map(|contour| {
-                    contour
-                        .into_iter()
-                        .map(|p| Vector2 {
-                            x: p[0].clone(),
-                            y: p[1].clone(),
-                        })
-                        .collect()
-                })
-                .collect()
-        })
-        .collect()
 }
 
 fn shapes_per_layer<K: Scalar, D>(
     laminate: &Laminate<K, PolygonWithData<K, D>>,
     row: usize,
     subrow: usize,
-) -> impl ExactSizeIterator<Item = Vec<Vec<Vec<[K; 2]>>>> + '_ {
+) -> impl ExactSizeIterator<Item = Vec<Vec<Vec<Vector2<K>>>>> + '_ {
     laminate
         .laminas()
         .iter()
@@ -139,7 +122,7 @@ fn shapes_for_lamina<K: Scalar, D>(
     >,
     row: usize,
     subrow: usize,
-) -> Vec<Vec<Vec<[K; 2]>>> {
+) -> Vec<Vec<Vec<Vector2<K>>>> {
     lamina
         .row(row)
         .row(subrow)

@@ -8,6 +8,7 @@
 use anyangle::mlfa::{Contours, Navmesher, PolygonWithData};
 use macroquad::prelude::*;
 use macroquad::rand::gen_range;
+use numlike::types::Vector2;
 
 fn layer_color(layer_index: usize, layer_count: usize) -> Color {
     let hue_deg = (layer_index as f32 / layer_count.max(1) as f32) * 360.0;
@@ -36,7 +37,7 @@ fn world_to_screen(p: [i32; 2], origin: Vec2, zoom: f32) -> Vec2 {
 }
 
 fn draw_closed_polyline_i32(
-    points: &[[i32; 2]],
+    points: &[Vector2<i32>],
     origin: Vec2,
     zoom: f32,
     thickness: f32,
@@ -47,8 +48,8 @@ fn draw_closed_polyline_i32(
     }
     let n = points.len();
     for i in 0..n {
-        let a = world_to_screen(points[i], origin, zoom);
-        let b = world_to_screen(points[(i + 1) % n], origin, zoom);
+        let a = world_to_screen([points[i].x, points[i].y], origin, zoom);
+        let b = world_to_screen([points[(i + 1) % n].x, points[(i + 1) % n].y], origin, zoom);
         draw_line(a.x, a.y, b.x, b.y, thickness, color);
     }
 }
@@ -123,7 +124,10 @@ fn random_convex_polygon(
     }
 
     PolygonWithData {
-        exterior: hull,
+        exterior: hull
+            .into_iter()
+            .map(|p| Vector2 { x: p[0], y: p[1] })
+            .collect(),
         interiors: Vec::new(),
         data: (),
     }

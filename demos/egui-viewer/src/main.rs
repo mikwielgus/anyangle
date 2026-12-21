@@ -241,14 +241,17 @@ fn random_convex_polygon(
     }
 
     PolygonWithData {
-        exterior: hull,
+        exterior: hull
+            .into_iter()
+            .map(|p| Vector2 { x: p[0], y: p[1] })
+            .collect(),
         interiors: Vec::new(),
         data: (),
     }
 }
 
 struct ViewerApp {
-    holes: Vec<(usize, Vec<[i32; 2]>)>,
+    holes: Vec<(usize, Vec<Vector2<i32>>)>,
     navmesher: Navmesher<i32, ()>,
     layer_visible: Vec<bool>,
     interlamina_visible: Vec<bool>,
@@ -444,12 +447,20 @@ impl ViewerApp {
         [wx.round() as i32, wy.round() as i32]
     }
 
-    fn draw_closed_polyline(&self, painter: &egui::Painter, points: &[[i32; 2]], stroke: Stroke) {
+    fn draw_closed_polyline(
+        &self,
+        painter: &egui::Painter,
+        points: &[Vector2<i32>],
+        stroke: Stroke,
+    ) {
         if points.len() < 2 {
             return;
         }
 
-        let screen: Vec<Pos2> = points.iter().map(|&p| self.world_to_screen(p)).collect();
+        let screen: Vec<Pos2> = points
+            .iter()
+            .map(|p| self.world_to_screen([p.x, p.y]))
+            .collect();
 
         painter.add(egui::Shape::closed_line(screen, stroke));
     }
