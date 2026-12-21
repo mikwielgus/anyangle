@@ -11,27 +11,27 @@ use numlike::alg::AddTomagmaKit;
 use numlike::fns::Mag;
 
 use crate::algo::astar::StraightlineAstar;
-use crate::mesh::traits::{FaceAdjacents, FaceCentroid};
+use crate::mesh::traits::{NodeNeighbors, NodePosition};
 
-pub struct StraightlineYen<FaceId, D> {
-    start: FaceId,
-    goal: FaceId,
+pub struct StraightlineYen<NodeId, D> {
+    start: NodeId,
+    goal: NodeId,
     max_paths: usize,
-    shortest_paths: Vec<Vec<FaceId>>,
-    candidate_paths: BinaryHeap<Reverse<(D, Vec<FaceId>)>>,
+    shortest_paths: Vec<Vec<NodeId>>,
+    candidate_paths: BinaryHeap<Reverse<(D, Vec<NodeId>)>>,
     done_base_path_count: usize,
 }
 
-impl<FaceId, D> StraightlineYen<FaceId, D>
+impl<NodeId, D> StraightlineYen<NodeId, D>
 where
-    FaceId: Clone + Ord,
+    NodeId: Clone + Ord,
     D: AddTomagmaKit,
 {
-    pub fn paths(&self) -> &[Vec<FaceId>] {
+    pub fn paths(&self) -> &[Vec<NodeId>] {
         &self.shortest_paths
     }
 
-    pub fn new(start: FaceId, goal: FaceId, max_paths: usize) -> Self {
+    pub fn new(start: NodeId, goal: NodeId, max_paths: usize) -> Self {
         Self {
             start,
             goal,
@@ -42,10 +42,10 @@ where
         }
     }
 
-    pub fn run_path<M, V>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, Vec<FaceId>>
+    pub fn run_path<M, V>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, Vec<NodeId>>
     where
         V: Clone + Sub<Output = V> + Mag<Output = D>,
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         // Reached the amount of paths requested. Algorithm finishes successfully..
         if self.shortest_paths.len() >= self.max_paths {
@@ -56,7 +56,7 @@ where
         if self.shortest_paths.is_empty() {
             // TODO?: A* could be stepped too.
             let mut astar =
-                StraightlineAstar::<FaceId, V, D>::new(mesh, self.start.clone(), self.goal.clone());
+                StraightlineAstar::<NodeId, V, D>::new(mesh, self.start.clone(), self.goal.clone());
 
             if astar.run(mesh).is_none() {
                 return ControlFlow::Break(None);
@@ -84,10 +84,10 @@ where
         ControlFlow::Continue(new_best_path)
     }
 
-    fn make_candidates<M, V>(&mut self, mesh: &M, base_path: &[FaceId])
+    fn make_candidates<M, V>(&mut self, mesh: &M, base_path: &[NodeId])
     where
         V: Clone + Sub<Output = V> + Mag<Output = D>,
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         // A path with only two nodes has nothing to deviate from, so return
         // immediately.
@@ -153,16 +153,16 @@ where
         }
     }
 
-    fn path_cost<M, V>(mesh: &M, path: &[FaceId]) -> D
+    fn path_cost<M, V>(mesh: &M, path: &[NodeId]) -> D
     where
         V: Clone + Sub<Output = V> + Mag<Output = D>,
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         let mut cost = D::default();
 
         for window in path.windows(2) {
-            let from = mesh.face_centroid(&window[0]);
-            let to = mesh.face_centroid(&window[1]);
+            let from = mesh.node_position(&window[0]);
+            let to = mesh.node_position(&window[1]);
 
             cost = cost + (to - from).mag();
         }

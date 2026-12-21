@@ -9,23 +9,23 @@ use numlike::alg::AddTomagmaKit;
 use numlike::fns::Mag;
 
 use crate::algo::astar::GraphAstar;
-use crate::mesh::traits::{FaceAdjacents, FaceCentroid};
+use crate::mesh::traits::{NodeNeighbors, NodePosition};
 
 #[derive(Clone, Debug)]
-pub struct StraightlineAstar<FaceId, V, D> {
-    astar: GraphAstar<FaceId, D>,
+pub struct StraightlineAstar<NodeId, V, D> {
+    astar: GraphAstar<NodeId, D>,
     // TODO: this should actually be able to run fine in 3D as well, so it
     // should be parametrized over the vector, not the scalar.
     goal: V,
 }
 
-impl<FaceId, V, D> StraightlineAstar<FaceId, V, D>
+impl<NodeId, V, D> StraightlineAstar<NodeId, V, D>
 where
-    FaceId: Clone + Ord,
+    NodeId: Clone + Ord,
     V: Clone + Sub<Output = V> + Mag<Output = D>,
     D: AddTomagmaKit,
 {
-    pub fn astar(&self) -> &GraphAstar<FaceId, D> {
+    pub fn astar(&self) -> &GraphAstar<NodeId, D> {
         &self.astar
     }
 
@@ -33,19 +33,19 @@ where
         &self.goal
     }
 
-    pub fn new<M>(mesh: &M, start: FaceId, goal: FaceId) -> Self
+    pub fn new<M>(mesh: &M, start: NodeId, goal: NodeId) -> Self
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         Self {
             astar: GraphAstar::new(start, goal.clone()),
-            goal: mesh.face_centroid(&goal),
+            goal: mesh.node_position(&goal),
         }
     }
 
-    pub fn step<M>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, FaceId>
+    pub fn step<M>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, NodeId>
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         self.step_filtered(mesh, |_, _| true)
     }
@@ -53,13 +53,13 @@ where
     pub fn step_filtered<M>(
         &mut self,
         mesh: &M,
-        filter: impl Fn(&FaceId, &FaceId) -> bool,
-    ) -> ControlFlow<Option<&mut Self>, FaceId>
+        filter: impl Fn(&NodeId, &NodeId) -> bool,
+    ) -> ControlFlow<Option<&mut Self>, NodeId>
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         let curr = self.astar.curr_graph_node().clone();
-        let new_nodes = self.adjacents_filtered(mesh, &curr, filter);
+        let new_nodes = self.neighbors_filtered(mesh, &curr, filter);
 
         match self.astar.expand(&new_nodes) {
             ControlFlow::Continue(face_id) => ControlFlow::Continue(face_id),
@@ -70,7 +70,7 @@ where
 
     pub fn run<M>(&mut self, mesh: &M) -> Option<&mut Self>
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         self.run_filtered(mesh, |_, _| true)
     }
@@ -78,10 +78,10 @@ where
     pub fn run_filtered<M>(
         &mut self,
         mesh: &M,
-        filter: impl Fn(&FaceId, &FaceId) -> bool,
+        filter: impl Fn(&NodeId, &NodeId) -> bool,
     ) -> Option<&mut Self>
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         loop {
             match self.step_filtered(mesh, &filter) {
@@ -98,7 +98,7 @@ where
         mut shall_continue: impl FnMut() -> bool,
     ) -> ControlFlow<Option<&mut Self>>
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         while shall_continue() {
             match self.step(mesh) {
@@ -118,40 +118,40 @@ where
         timeout: std::time::Duration,
     ) -> ControlFlow<Option<&mut Self>>
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         let start_time = std::time::Instant::now();
 
         self.run_while(mesh, || start_time.elapsed() < timeout)
     }
 
-    /*fn adjacents<M>(&self, mesh: &M, curr: &FaceId) -> Vec<(D, D, FaceId)>
+    /*fn adjacents<M>(&self, mesh: &M, curr: &NodeId) -> Vec<(D, D, NodeId)>
     where
-        M: FaceAdjacents + FaceCentroid<K, FaceId = FaceId>,
+        M: FaceAdjacents + FaceCentroid<K, NodeId = NodeId>,
     {
         self.adjacents_filtered(mesh, curr, |_, _| true)
     }*/
 
-    fn adjacents_filtered<M>(
+    fn neighbors_filtered<M>(
         &self,
         mesh: &M,
-        curr: &FaceId,
-        filter: impl Fn(&FaceId, &FaceId) -> bool,
-    ) -> Vec<(D, D, FaceId)>
+        curr: &NodeId,
+        filter: impl Fn(&NodeId, &NodeId) -> bool,
+    ) -> Vec<(D, D, NodeId)>
     where
-        M: FaceAdjacents + FaceCentroid<V, FaceId = FaceId>,
+        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
-        let curr_centroid = mesh.face_centroid(curr);
+        let curr_centroid = mesh.node_position(curr);
         let mut new_nodes = Vec::new();
 
         for adjacent in mesh
-            .face_adjacents(curr)
+            .node_neighbors(curr)
             .filter(|adjacent| filter(curr, adjacent))
         {
-            let adjacent_centroid = mesh.face_centroid(&adjacent);
+            let adjacent_centroid = mesh.node_position(&adjacent);
 
             // Note that `Vector2::mag()` actually calls `isqrt`, not `sqrt`,
-            // for integer types.
+            // for integer types. (FIXME)
             let edge_cost = (adjacent_centroid.clone() - curr_centroid.clone()).mag();
             let heuristic = (self.goal.clone() - adjacent_centroid.clone()).mag();
 
@@ -161,11 +161,11 @@ where
         new_nodes
     }
 
-    pub fn reconstruct_path(&self) -> Vec<FaceId> {
+    pub fn reconstruct_path(&self) -> Vec<NodeId> {
         self.astar.reconstruct_path()
     }
 
-    pub fn reconstruct_path_to(&self, end: &FaceId) -> Vec<FaceId> {
+    pub fn reconstruct_path_to(&self, end: &NodeId) -> Vec<NodeId> {
         self.astar.reconstruct_path_to(end)
     }
 }
