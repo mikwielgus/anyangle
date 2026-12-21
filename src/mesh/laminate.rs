@@ -6,11 +6,11 @@ use alloc::vec::Vec;
 
 use numlike::alg::FieldKit;
 use numlike::convert::CastFrom;
-use numlike::elem::FnZero;
+use numlike::elem::{FnOne, FnZero};
 use numlike::types::Vector2;
 use polygon_unionfind::{BoolOps, Contours, Inflate, Laminate, PolygonId, Scalar};
 
-use crate::mesh::traits::{NodeNeighbors, NodePosition, Noded};
+use crate::mesh::traits::{EdgeCost, NodeNeighbors, NodePosition, Noded};
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct PolygonOnLayerId {
@@ -122,5 +122,11 @@ impl<K: CastFrom<usize> + Scalar + FieldKit, P: BoolOps<P> + Clone + Contours<K>
             .iter()
             .fold(Vector2::zero(), |acc, vertex| acc + vertex.clone())
             / vertex_count
+    }
+}
+
+impl<K: FnOne, P, L, T> EdgeCost<K> for Laminate<K, P, L, T> {
+    fn edge_cost(&self, _node1: &Self::NodeId, _node2: &Self::NodeId) -> K {
+        <K as FnOne>::one()
     }
 }

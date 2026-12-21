@@ -16,6 +16,10 @@ pub trait NodePosition: Noded {
     fn node_position(&self, node: &Self::NodeId) -> Self::Position;
 }
 
+pub trait EdgeCost<K>: Noded {
+    fn edge_cost(&self, node1: &Self::NodeId, node2: &Self::NodeId) -> K;
+}
+
 pub trait Faced {
     type FaceId;
 }
