@@ -2,10 +2,10 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-mod generic;
+mod implicit;
 mod straightline;
 mod yen;
 
-pub use generic::*;
+pub use implicit::*;
 pub use straightline::*;
 pub use yen::*;

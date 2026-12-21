@@ -13,29 +13,29 @@ use alloc::{
 };
 
 #[derive(Clone, Debug)]
-pub struct GraphAstarFrontierNode<N, S> {
+pub struct FrontierNode<N, S> {
     pub f_score: S,
     pub g_score: S,
     pub graph_node: N,
 }
 
-impl<N: PartialEq, S: PartialEq> PartialEq for GraphAstarFrontierNode<N, S> {
+impl<N: PartialEq, S: PartialEq> PartialEq for FrontierNode<N, S> {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
         self.f_score == other.f_score && self.graph_node == other.graph_node
     }
 }
 
-impl<N: Eq, S: Eq> Eq for GraphAstarFrontierNode<N, S> {}
+impl<N: Eq, S: Eq> Eq for FrontierNode<N, S> {}
 
-impl<N: Ord, S: Ord> PartialOrd for GraphAstarFrontierNode<N, S> {
+impl<N: Ord, S: Ord> PartialOrd for FrontierNode<N, S> {
     #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<N: Ord, S: Ord> Ord for GraphAstarFrontierNode<N, S> {
+impl<N: Ord, S: Ord> Ord for FrontierNode<N, S> {
     #[inline]
     fn cmp(&self, other: &Self) -> Ordering {
         // Intentionally flipped to have min-heap, not max-heap.
@@ -47,20 +47,20 @@ impl<N: Ord, S: Ord> Ord for GraphAstarFrontierNode<N, S> {
 }
 
 #[derive(Clone, Debug)]
-pub struct GraphAstar<N, S> {
-    frontier: BinaryHeap<GraphAstarFrontierNode<N, S>>,
+pub struct ImplicitGraphAstar<N, S> {
+    frontier: BinaryHeap<FrontierNode<N, S>>,
     g_scores: BTreeMap<N, S>,
     came_from: BTreeMap<N, N>,
-    curr_node: GraphAstarFrontierNode<N, S>,
+    curr_node: FrontierNode<N, S>,
     goal: N,
 }
 
-impl<N: Clone + Ord, S: AddTomagmaKit> GraphAstar<N, S> {
+impl<N: Clone + Ord, S: AddTomagmaKit> ImplicitGraphAstar<N, S> {
     pub fn g_score(&self, node: &N) -> Option<S> {
         self.g_scores.get(node).cloned()
     }
 
-    pub fn curr_node(&self) -> &GraphAstarFrontierNode<N, S> {
+    pub fn curr_node(&self) -> &FrontierNode<N, S> {
         &self.curr_node
     }
 
@@ -77,7 +77,7 @@ impl<N: Clone + Ord, S: AddTomagmaKit> GraphAstar<N, S> {
             frontier: BinaryHeap::new(),
             g_scores: BTreeMap::from([(start.clone(), S::default())]),
             came_from: BTreeMap::new(),
-            curr_node: GraphAstarFrontierNode {
+            curr_node: FrontierNode {
                 f_score: S::default(),
                 g_score: S::default(),
                 graph_node: start,
@@ -119,7 +119,7 @@ impl<N: Clone + Ord, S: AddTomagmaKit> GraphAstar<N, S> {
         self.came_from
             .insert(new_graph_node.clone(), self.curr_graph_node().clone());
 
-        self.frontier.push(GraphAstarFrontierNode {
+        self.frontier.push(FrontierNode {
             f_score: tentative_g.clone() + h_heuristic,
             g_score: tentative_g,
             graph_node: new_graph_node,

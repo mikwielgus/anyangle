@@ -4,7 +4,7 @@
 
 use anyangle::{
     algo::{
-        astar::{StraightlineAstar, StraightlineYen},
+        astar::{StraightlineGraphAstar, StraightlineYen},
         funnel::PortalFunnel,
     },
     mesh::triangle::{DelaunayMesh, DelaunayTriangleId, MultilayerDelaunayMesh},
@@ -349,7 +349,7 @@ impl ViewerApp {
         };
 
         let layer_mesh: &DelaunayMesh<i32> = &mesh.layers()[origin_layer];
-        let mut search = StraightlineAstar::new(layer_mesh, start, goal);
+        let mut search = StraightlineGraphAstar::new(layer_mesh, start, goal);
 
         loop {
             match search.step(layer_mesh) {

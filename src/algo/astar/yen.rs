@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 use numlike::alg::AddTomagmaKit;
 use numlike::fns::Mag;
 
-use crate::algo::astar::StraightlineAstar;
+use crate::algo::astar::StraightlineGraphAstar;
 use crate::mesh::traits::{NodeNeighbors, NodePosition};
 
 pub struct StraightlineYen<NodeId, D> {
@@ -55,8 +55,11 @@ where
         // No path has been found yet. So the algorithm is stepping for the first time.
         if self.shortest_paths.is_empty() {
             // TODO?: A* could be stepped too.
-            let mut astar =
-                StraightlineAstar::<NodeId, V, D>::new(mesh, self.start.clone(), self.goal.clone());
+            let mut astar = StraightlineGraphAstar::<NodeId, V, D>::new(
+                mesh,
+                self.start.clone(),
+                self.goal.clone(),
+            );
 
             if astar.run(mesh).is_none() {
                 return ControlFlow::Break(None);
@@ -117,7 +120,7 @@ where
             }
 
             let spur_node = base_path[spur_index].clone();
-            let mut astar = StraightlineAstar::new(mesh, spur_node.clone(), self.goal.clone());
+            let mut astar = StraightlineGraphAstar::new(mesh, spur_node.clone(), self.goal.clone());
 
             if astar
                 .run_filtered(mesh, |from, to| {

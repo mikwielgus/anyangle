@@ -8,24 +8,24 @@ use alloc::vec::Vec;
 use numlike::alg::AddTomagmaKit;
 use numlike::fns::Mag;
 
-use crate::algo::astar::GraphAstar;
+use crate::algo::astar::ImplicitGraphAstar;
 use crate::mesh::traits::{NodeNeighbors, NodePosition};
 
 #[derive(Clone, Debug)]
-pub struct StraightlineAstar<NodeId, V, D> {
-    astar: GraphAstar<NodeId, D>,
+pub struct StraightlineGraphAstar<NodeId, V, D> {
+    astar: ImplicitGraphAstar<NodeId, D>,
     // TODO: this should actually be able to run fine in 3D as well, so it
     // should be parametrized over the vector, not the scalar.
     goal: V,
 }
 
-impl<NodeId, V, D> StraightlineAstar<NodeId, V, D>
+impl<NodeId, V, D> StraightlineGraphAstar<NodeId, V, D>
 where
     NodeId: Clone + Ord,
     V: Clone + Sub<Output = V> + Mag<Output = D>,
     D: AddTomagmaKit,
 {
-    pub fn astar(&self) -> &GraphAstar<NodeId, D> {
+    pub fn astar(&self) -> &ImplicitGraphAstar<NodeId, D> {
         &self.astar
     }
 
@@ -38,7 +38,7 @@ where
         M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
     {
         Self {
-            astar: GraphAstar::new(start, goal.clone()),
+            astar: ImplicitGraphAstar::new(start, goal.clone()),
             goal: mesh.node_position(&goal),
         }
     }
@@ -124,13 +124,6 @@ where
 
         self.run_while(mesh, || start_time.elapsed() < timeout)
     }
-
-    /*fn adjacents<M>(&self, mesh: &M, curr: &NodeId) -> Vec<(D, D, NodeId)>
-    where
-        M: FaceAdjacents + FaceCentroid<K, NodeId = NodeId>,
-    {
-        self.adjacents_filtered(mesh, curr, |_, _| true)
-    }*/
 
     fn neighbors_filtered<M>(
         &self,
