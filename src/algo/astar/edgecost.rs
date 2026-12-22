@@ -9,7 +9,7 @@ use numlike::alg::AddTomagmaKit;
 use numlike::elem::FnZero;
 
 use crate::algo::astar::ImplicitGraphAstar;
-use crate::mesh::traits::{EdgeCost, NodeNeighbors};
+use crate::mesh::traits::{EdgeCost, GraphPathfinder, NodeNeighbors};
 
 #[derive(Clone, Debug)]
 pub struct EdgecostGraphDijkstra<NodeId, D> {
@@ -25,10 +25,7 @@ where
         &self.astar
     }
 
-    pub fn new<M>(start: NodeId, goal: NodeId) -> Self
-    where
-        M: NodeNeighbors + EdgeCost<D, NodeId = NodeId>,
-    {
+    pub fn new(start: NodeId, goal: NodeId) -> Self {
         Self {
             astar: ImplicitGraphAstar::new(start, goal.clone()),
         }
@@ -143,5 +140,36 @@ where
 
     pub fn reconstruct_path_to(&self, end: &NodeId) -> Vec<NodeId> {
         self.astar.reconstruct_path_to(end)
+    }
+}
+
+impl<G, NodeId, D> GraphPathfinder<G> for EdgecostGraphDijkstra<NodeId, D>
+where
+    NodeId: Clone + Ord,
+    D: AddTomagmaKit + FnZero,
+    G: NodeNeighbors + EdgeCost<D, NodeId = NodeId>,
+{
+    type Cost = D;
+
+    fn new(_graph: &G, start: G::NodeId, goal: G::NodeId) -> Self {
+        EdgecostGraphDijkstra::new(start, goal)
+    }
+
+    fn find_path_filtered(
+        &mut self,
+        graph: &G,
+        filter: impl Fn(&G::NodeId, &G::NodeId) -> bool,
+    ) -> Option<Vec<G::NodeId>> {
+        Some(self.run_filtered(graph, filter)?.reconstruct_path())
+    }
+
+    fn path_cost(graph: &G, path: &[G::NodeId]) -> Self::Cost {
+        let mut cost = D::zero();
+
+        for window in path.windows(2) {
+            cost = cost + graph.edge_cost(&window[0], &window[1]);
+        }
+
+        cost
     }
 }

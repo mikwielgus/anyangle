@@ -9,7 +9,7 @@ use numlike::alg::AddTomagmaKit;
 use numlike::fns::Mag;
 
 use crate::algo::astar::ImplicitGraphAstar;
-use crate::mesh::traits::{NodeNeighbors, NodePosition};
+use crate::mesh::traits::{GraphPathfinder, NodeNeighbors, NodePosition};
 
 #[derive(Clone, Debug)]
 pub struct StraightlineGraphAstar<NodeId, V, D> {
@@ -160,5 +160,40 @@ where
 
     pub fn reconstruct_path_to(&self, end: &NodeId) -> Vec<NodeId> {
         self.astar.reconstruct_path_to(end)
+    }
+}
+
+impl<G, NodeId, V, D> GraphPathfinder<G> for StraightlineGraphAstar<NodeId, V, D>
+where
+    NodeId: Clone + Ord,
+    V: Clone + Sub<Output = V> + Mag<Output = D>,
+    D: AddTomagmaKit,
+    G: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
+{
+    type Cost = D;
+
+    fn new(graph: &G, start: G::NodeId, goal: G::NodeId) -> Self {
+        StraightlineGraphAstar::new(graph, start, goal)
+    }
+
+    fn find_path_filtered(
+        &mut self,
+        graph: &G,
+        filter: impl Fn(&G::NodeId, &G::NodeId) -> bool,
+    ) -> Option<Vec<G::NodeId>> {
+        Some(self.run_filtered(graph, filter)?.reconstruct_path())
+    }
+
+    fn path_cost(graph: &G, path: &[G::NodeId]) -> Self::Cost {
+        let mut cost = D::default();
+
+        for window in path.windows(2) {
+            let from = graph.node_position(&window[0]);
+            let to = graph.node_position(&window[1]);
+
+            cost = cost + (to - from).mag();
+        }
+
+        cost
     }
 }

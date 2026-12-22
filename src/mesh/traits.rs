@@ -58,3 +58,15 @@ pub trait FacesSharedVerticesConstN<V, const N: usize>: Faced {
 pub trait Layered {
     type LayerId;
 }
+
+pub trait GraphPathfinder<G: Noded> {
+    type Cost;
+
+    fn new(graph: &G, start: G::NodeId, goal: G::NodeId) -> Self;
+    fn find_path_filtered(
+        &mut self,
+        graph: &G,
+        filter: impl Fn(&G::NodeId, &G::NodeId) -> bool,
+    ) -> Option<Vec<G::NodeId>>;
+    fn path_cost(graph: &G, path: &[G::NodeId]) -> Self::Cost;
+}
