@@ -4,7 +4,7 @@
 
 use anyangle::{
     algo::{
-        astar::{StraightlineGraphAstar, StraightlineYen},
+        astar::{StraightlineGraphAstar, Yen},
         funnel::PortalFunnel,
     },
     mesh::triangle::{DelaunayMesh, DelaunayTriangleId, MultilayerDelaunayMesh},
@@ -399,10 +399,13 @@ impl ViewerApp {
 
         let variants = {
             let layer_mesh: &DelaunayMesh<i32> = &mesh.layers()[origin_layer];
-            let mut yen = StraightlineYen::new(start, goal, self.max_shortest_paths);
+            let mut yen = Yen::<DelaunayTriangleId, i32>::new(start, goal, self.max_shortest_paths);
 
             loop {
-                match yen.run_path(layer_mesh) {
+                match yen.run_path::<
+                    DelaunayMesh<i32>,
+                    StraightlineGraphAstar<DelaunayTriangleId, Vector2<i32>, i32>,
+                >(layer_mesh) {
                     ControlFlow::Continue(_) => {}
                     ControlFlow::Break(Some(_)) => break,
                     ControlFlow::Break(None) => {

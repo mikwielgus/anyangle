@@ -3,17 +3,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use core::cmp::Reverse;
-use core::ops::{ControlFlow, Sub};
+use core::ops::ControlFlow;
 
 use alloc::collections::{BTreeSet, BinaryHeap};
 use alloc::vec::Vec;
 use numlike::alg::AddTomagmaKit;
-use numlike::fns::Mag;
 
-use crate::algo::astar::StraightlineGraphAstar;
-use crate::mesh::traits::{NodeNeighbors, NodePosition};
+use crate::mesh::traits::{GraphPathfinder, Noded};
 
-pub struct StraightlineYen<NodeId, D> {
+pub struct Yen<NodeId, D> {
     start: NodeId,
     goal: NodeId,
     max_paths: usize,
@@ -22,7 +20,7 @@ pub struct StraightlineYen<NodeId, D> {
     done_base_path_count: usize,
 }
 
-impl<NodeId, D> StraightlineYen<NodeId, D>
+impl<NodeId, D> Yen<NodeId, D>
 where
     NodeId: Clone + Ord,
     D: AddTomagmaKit,
@@ -42,30 +40,22 @@ where
         }
     }
 
-    pub fn run_path<M, V>(&mut self, mesh: &M) -> ControlFlow<Option<&mut Self>, Vec<NodeId>>
+    pub fn run_path<G, P>(&mut self, graph: &G) -> ControlFlow<Option<&mut Self>, Vec<NodeId>>
     where
-        V: Clone + Sub<Output = V> + Mag<Output = D>,
-        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
+        G: Noded<NodeId = NodeId>,
+        P: GraphPathfinder<G, Cost = D>,
     {
-        // Reached the amount of paths requested. Algorithm finishes successfully..
         if self.shortest_paths.len() >= self.max_paths {
             return ControlFlow::Break(Some(self));
         }
 
-        // No path has been found yet. So the algorithm is stepping for the first time.
         if self.shortest_paths.is_empty() {
-            // TODO?: A* could be stepped too.
-            let mut astar = StraightlineGraphAstar::<NodeId, V, D>::new(
-                mesh,
-                self.start.clone(),
-                self.goal.clone(),
-            );
+            let mut finder = P::new(graph, self.start.clone(), self.goal.clone());
 
-            if astar.run(mesh).is_none() {
+            let Some(initial_path) = finder.find_path_filtered(graph, |_, _| true) else {
                 return ControlFlow::Break(None);
-            }
+            };
 
-            let initial_path = astar.reconstruct_path();
             self.shortest_paths.push(initial_path.clone());
 
             return ControlFlow::Continue(initial_path);
@@ -74,7 +64,7 @@ where
         if self.done_base_path_count < self.shortest_paths.len() {
             let root = self.shortest_paths[self.done_base_path_count].clone();
 
-            self.make_candidates(mesh, &root);
+            self.make_candidates::<G, P>(graph, &root);
             self.done_base_path_count += 1;
         }
 
@@ -87,13 +77,11 @@ where
         ControlFlow::Continue(new_best_path)
     }
 
-    fn make_candidates<M, V>(&mut self, mesh: &M, base_path: &[NodeId])
+    fn make_candidates<G, P>(&mut self, graph: &G, base_path: &[NodeId])
     where
-        V: Clone + Sub<Output = V> + Mag<Output = D>,
-        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
+        G: Noded<NodeId = NodeId>,
+        P: GraphPathfinder<G, Cost = D>,
     {
-        // A path with only two nodes has nothing to deviate from, so return
-        // immediately.
         if base_path.len() < 2 {
             return;
         }
@@ -103,7 +91,6 @@ where
             let mut removed_nodes = BTreeSet::new();
 
             for previous_path in &self.shortest_paths {
-                // This len check may be superfluous.
                 if previous_path.len() <= spur_index + 1 {
                     continue;
                 }
@@ -120,19 +107,14 @@ where
             }
 
             let spur_node = base_path[spur_index].clone();
-            let mut astar = StraightlineGraphAstar::new(mesh, spur_node.clone(), self.goal.clone());
+            let mut finder = P::new(graph, spur_node.clone(), self.goal.clone());
 
-            if astar
-                .run_filtered(mesh, |from, to| {
-                    !(removed_edges.contains(&(from, to)) || removed_edges.contains(&(to, from)))
-                        && !removed_nodes.contains(to)
-                })
-                .is_none()
-            {
+            let Some(spur_path) = finder.find_path_filtered(graph, |from, to| {
+                !(removed_edges.contains(&(from, to)) || removed_edges.contains(&(to, from)))
+                    && !removed_nodes.contains(to)
+            }) else {
                 continue;
-            }
-
-            let spur_path = astar.reconstruct_path();
+            };
 
             if spur_path.first() != Some(&spur_node) {
                 continue;
@@ -152,24 +134,7 @@ where
             }
 
             self.candidate_paths
-                .push(Reverse((Self::path_cost(mesh, &full_path), full_path)));
+                .push(Reverse((P::path_cost(graph, &full_path), full_path)));
         }
-    }
-
-    fn path_cost<M, V>(mesh: &M, path: &[NodeId]) -> D
-    where
-        V: Clone + Sub<Output = V> + Mag<Output = D>,
-        M: NodeNeighbors + NodePosition<NodeId = NodeId, Position = V>,
-    {
-        let mut cost = D::default();
-
-        for window in path.windows(2) {
-            let from = mesh.node_position(&window[0]);
-            let to = mesh.node_position(&window[1]);
-
-            cost = cost + (to - from).mag();
-        }
-
-        cost
     }
 }
