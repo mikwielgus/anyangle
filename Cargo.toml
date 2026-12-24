@@ -8,7 +8,7 @@ resolver = "2"
 
 [workspace.dependencies]
 bit-set = { version = "0.11", default-features = false }
-i_triangle = "0.52"
+i_triangle = "0.54"
 polygon_unionfind = { version = "0.13", features = ["undoredo"] }
 rstared = { version = "0.17", default-features = false }
 serde = { version = "1.0", default-features = false, features = ["alloc", "derive"] }
