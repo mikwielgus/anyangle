@@ -5,3 +5,4 @@
 pub mod astar;
 pub mod best_paths;
 pub mod funnel;
+pub mod minfacer;
