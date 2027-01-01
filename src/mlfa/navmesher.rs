@@ -57,10 +57,7 @@ where
         let boundary = PolygonWithData {
             exterior: boundary
                 .into_iter()
-                .map(|p| Vector2 {
-                    x: p[0].clone(),
-                    y: p[1].clone(),
-                })
+                .map(|[x, y]| Vector2 { x, y })
                 .collect(),
             interiors: Vec::new(),
             data: D::default(),
