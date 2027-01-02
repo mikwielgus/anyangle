@@ -125,24 +125,28 @@ macro_rules! integer_impl {
 
 integer_impl!(i8, u8, i16, u16, i32, u32, i64, u64);
 
-pub fn closest_exterior_vertex_pair<K: Scalar + Clone + PartialOrd, P: Contours<K>>(
-    lhs: &P,
-    rhs: &P,
-) -> Option<(Vector2<K>, Vector2<K>)> {
-    let mut best: Option<(Vector2<K>, Vector2<K>, K)> = None;
+pub fn vertex_close_to_both_points<K: Scalar + Clone + PartialOrd, P: Contours<K>>(
+    polygon: &P,
+    point1: Vector2<K>,
+    point2: Vector2<K>,
+) -> Option<Vector2<K>> {
+    let mut best: Option<(Vector2<K>, K)> = None;
 
-    // Note that we look on exterior contours only.
-    for lhs_vertex in lhs.contours().next().expect("polygon has no contours") {
-        for rhs_vertex in rhs.contours().next().expect("polygon has no contours") {
-            let distance_squared = (rhs_vertex.clone() - lhs_vertex.clone()).sqr_mag();
+    for vertex in polygon.contours().next().expect("polygon has no contours") {
+        let point1_distance_squared = (vertex.clone() - point1.clone()).sqr_mag();
+        let point2_distance_squared = (vertex.clone() - point2.clone()).sqr_mag();
+        let max_distance_squared = if point1_distance_squared > point2_distance_squared {
+            point1_distance_squared
+        } else {
+            point2_distance_squared
+        };
 
-            if best.clone().is_none_or(|(_, _, best_distance_squared)| {
-                distance_squared < best_distance_squared.clone()
-            }) {
-                best = Some((lhs_vertex.clone(), rhs_vertex.clone(), distance_squared));
-            }
+        if best.clone().is_none_or(|(_, best_distance_squared)| {
+            max_distance_squared < best_distance_squared.clone()
+        }) {
+            best = Some((vertex.clone(), max_distance_squared));
         }
     }
 
-    best.map(|(lhs_vertex, rhs_vertex, _)| (lhs_vertex, rhs_vertex))
+    best.map(|(best_vertex, _)| best_vertex)
 }
